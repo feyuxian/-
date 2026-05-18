@@ -1,0 +1,5162 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>关卡编辑器 MVP</title>
+<script src="matter.min.js"></script>
+<style>
+:root{
+  --bg:#070707;
+  --panel:#141414;
+  --card:#1c1c1c;
+  --line:#303030;
+  --text:#f5f5f5;
+  --muted:#8f8f8f;
+  --accent:#19f0c6;
+  --danger:#ff5555;
+  --warn:#ffcc33;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+  display:flex;
+  height:100vh;
+  overflow:hidden;
+}
+#left,#right{
+  width:350px;
+  height:100vh;
+  overflow:auto;
+  background:var(--panel);
+  padding:14px;
+  z-index:2;
+}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+#stage{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  min-width:640px;
+  background:#000;
+}
+#top{
+  height:56px;
+  background:#101010;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:0 14px;
+  overflow-x:auto;
+}
+#canvas-container{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+}
+h3{
+  font-size:17px;
+  margin:0 0 12px;
+  border-left:4px solid var(--accent);
+  padding-left:9px;
+}
+h4{
+  font-size:13px;
+  margin:14px 0 8px;
+}
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px;
+  margin-bottom:10px;
+}
+label{
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+  margin:8px 0 5px;
+}
+.row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.grid3{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:7px;
+}
+.grid4{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:6px;
+}
+input,select,textarea{
+  width:100%;
+  background:#0b0b0b;
+  color:#fff;
+  border:1px solid #383838;
+  border-radius:6px;
+  padding:7px;
+  font-size:12px;
+  outline:none;
+}
+textarea{
+  height:165px;
+  font-family:Consolas,monospace;
+  resize:vertical;
+}
+.val{
+  float:right;
+  color:var(--accent);
+  font-family:Consolas,monospace;
+  font-weight:700;
+}
+button{
+  border:0;
+  border-radius:8px;
+  padding:9px 10px;
+  background:#333;
+  color:#fff;
+  font-size:12px;
+  font-weight:800;
+  cursor:pointer;
+  white-space:nowrap;
+}
+button:hover{filter:brightness(1.15)}
+.main{
+  background:var(--accent);
+  color:#00110c;
+}
+.warn{background:#7a5b00}
+.full{
+  width:100%;
+  margin-top:8px;
+}
+.tool.active{outline:2px solid var(--accent)}
+.tool.powerup-double.active{outline-color:#ffd700}
+.tool.powerup-invincible.active{outline-color:#e040fb}
+.tool.powerup-spike.active{outline-color:#ff5252}
+.tool.powerup-hard.active{outline-color:#90a4ae}
+.muted{
+  font-size:11px;
+  color:var(--muted);
+  line-height:1.45;
+}
+.chip{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  background:#111;
+  border:1px solid #333;
+  border-radius:8px;
+  padding:6px;
+  font-size:11px;
+  cursor:pointer;
+}
+.chip.active{outline:2px solid var(--accent)}
+.dot{
+  width:13px;
+  height:13px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.35);
+  display:inline-block;
+}
+.stat{
+  display:flex;
+  justify-content:space-between;
+  background:#111;
+  border:1px solid #303030;
+  border-radius:6px;
+  padding:6px;
+  font-size:11px;
+}
+.bad{color:var(--danger)}
+.yellow{color:var(--warn)}
+.emitter{
+  background:#101010;
+  border:1px solid #333;
+  border-radius:10px;
+  padding:10px;
+  margin-bottom:10px;
+}
+.queue{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  margin-top:8px;
+}
+.ball{
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.45);
+}
+.row-color{
+  display:grid;
+  grid-template-columns:54px 1fr;
+  gap:6px;
+  align-items:center;
+  margin-bottom:5px;
+}
+.toast{
+  position:fixed;
+  left:50%;
+  bottom:22px;
+  transform:translateX(-50%);
+  background:rgba(0,0,0,.88);
+  border:1px solid #444;
+  border-radius:999px;
+  padding:10px 16px;
+  font-size:12px;
+  display:none;
+  z-index:9;
+}
+ul{
+  margin:0;
+  padding-left:18px;
+  font-size:11px;
+  line-height:1.6;
+}
+.test-pass{color:var(--accent)}
+.test-fail{color:var(--danger)}
+.image-import-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.image-preview-box{
+  background:#090909;
+  border:1px solid #333;
+  border-radius:8px;
+  min-height:96px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  margin-top:8px;
+}
+.image-preview-box img,
+.image-preview-box canvas{
+  max-width:100%;
+  max-height:180px;
+  image-rendering:pixelated;
+}
+.image-color-list{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-top:8px;
+}
+.image-color-chip{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  background:#101010;
+  border:1px solid #333;
+  border-radius:7px;
+  padding:5px;
+  font-size:11px;
+}
+.image-status{
+  font-size:11px;
+  color:var(--muted);
+  line-height:1.5;
+  margin-top:8px;
+}
+.level-library-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-top:10px;
+  max-height:220px;
+  overflow:auto;
+}
+.level-library-item{
+  background:#101010;
+  border:1px solid #333;
+  border-radius:8px;
+  padding:8px;
+  font-size:11px;
+}
+.level-library-item.is-default{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px rgba(25,240,198,0.25);
+}
+.level-library-item .default-badge{
+  display:inline-block;
+  margin-left:6px;
+  padding:1px 6px;
+  border-radius:999px;
+  background:rgba(25,240,198,0.18);
+  color:var(--accent);
+  font-size:10px;
+  font-weight:700;
+}
+.level-library-item b{
+  display:block;
+  margin-bottom:4px;
+  font-size:12px;
+}
+.level-library-item .meta{
+  color:var(--muted);
+  margin-bottom:6px;
+  line-height:1.4;
+}
+.level-library-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:5px;
+}
+.level-library-actions button{
+  padding:6px 4px;
+  font-size:11px;
+}
+.card.host-warn{
+  border-color:var(--warn);
+  box-shadow:0 0 0 1px rgba(255,204,51,0.15);
+}
+.card.host-warn h4{color:var(--warn)}
+#public-host-status code{
+  font-size:11px;
+  color:var(--accent);
+}
+</style>
+</head>
+
+<body>
+<div id="left">
+  <h3>关卡编辑器 MVP</h3>
+
+  <div class="card" id="public-host-card">
+    <h4>公网分享</h4>
+    <p id="public-host-status" class="muted">检测访问地址中…</p>
+    <label>编辑器公网地址（部署后的首页目录）</label>
+    <input id="public-base-url" type="url" placeholder="https://你的用户名.github.io/仓库名">
+    <div class="row">
+      <button class="main" data-action="save-public-base-url">保存公网地址</button>
+      <button data-action="copy-editor-link">复制编辑器链接</button>
+    </div>
+    <p class="muted">他人无法打开 <code>127.0.0.1</code>。须先把本文件夹部署到 GitHub Pages 等，再把生成的 https 地址填到上面。</p>
+  </div>
+
+  <div class="card">
+    <h4>关卡基础信息</h4>
+    <div class="row">
+      <div>
+        <label>Level ID</label>
+        <input id="level-id" value="token_event_001_001">
+      </div>
+      <div>
+        <label>难度标签</label>
+        <select id="difficulty">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+          <option value="super_hard">Super Hard</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>棋盘列数</label>
+        <input id="cols" type="number" min="8" max="40" value="20">
+      </div>
+      <div>
+        <label>棋盘行数</label>
+        <input id="rows" type="number" min="8" max="40" value="20">
+      </div>
+    </div>
+
+    <button class="main full" data-action="resize-board">应用棋盘尺寸</button>
+  </div>
+
+  <div class="card">
+    <h4>关卡库</h4>
+    <label>存档名称</label>
+    <input id="level-save-name" placeholder="默认使用 Level ID">
+    <div class="row">
+      <button class="main" data-action="save-level">保存关卡</button>
+      <button data-action="import-level-file">导入 JSON</button>
+    </div>
+    <input id="level-import-file" type="file" accept="application/json,.json" hidden>
+    <button class="full" data-action="copy-share-link">复制分享链接（发给他人打开）</button>
+    <button class="full" data-action="download-level-json">下载 JSON 文件（大关卡 / 发文件）</button>
+    <div id="level-library-list" class="level-library-list"></div>
+    <p class="muted">须先部署到公网（见上方「公网分享」）。小关卡用分享链接；过大时用 JSON 文件 +「导入 JSON」。</p>
+  </div>
+
+  <div class="card">
+    <h4>编辑工具</h4>
+    <div class="grid3">
+      <button class="tool active" data-tool="paint">画笔</button>
+      <button class="tool" data-tool="erase">橡皮</button>
+      <button class="tool" data-tool="fill">填充</button>
+      <button class="tool" data-tool="picker">吸管</button>
+      <button data-action="clear-board">清空</button>
+    </div>
+    <div class="grid4" style="margin-top:8px">
+      <button class="tool powerup-double" data-tool="powerup-double">翻倍</button>
+      <button class="tool powerup-invincible" data-tool="powerup-invincible">无敌</button>
+      <button class="tool powerup-spike" data-tool="powerup-spike">尖刺</button>
+      <button class="tool powerup-hard" data-tool="powerup-hard">坚硬</button>
+    </div>
+    <p class="muted">道具块显示功能文字；可配置生命（击打次数）。通关需消除所有色块。</p>
+  </div>
+
+  <div class="card">
+    <h4>道具生命配置</h4>
+    <p class="muted">新建道具时使用下列默认生命；生命归零后道具消失。</p>
+    <div id="powerup-hp-config" class="grid4"></div>
+  </div>
+
+  <div class="card">
+    <h4>颜色池</h4>
+    <div id="color-pool" class="grid4"></div>
+    <p class="muted">取消颜色后，新绘制和随机生成不会再使用该色；已有块会保留并在校验中提示。</p>
+  </div>
+
+  <div class="card">
+    <h4>快捷生成</h4>
+    <div class="row">
+      <button data-action="random-board">随机生成</button>
+      <button data-action="simple-shape">生成图案</button>
+    </div>
+
+    <h4>图片转关卡</h4>
+    <label>上传图片</label>
+    <input id="image-import" type="file" accept="image/png,image/jpeg,image/jpg,image/webp">
+    <div class="image-status">已选文件：<b id="image-file-name">未选择</b></div>
+    <div class="image-preview-box" id="image-original-preview"><span class="muted">原图预览</span></div>
+    <label>裁切后预览</label>
+    <div class="image-preview-box" id="image-crop-preview"><span class="muted">生成预览后显示</span></div>
+
+    <div class="image-import-grid">
+      <div>
+        <label>目标列数</label>
+        <input id="img-target-cols" type="number" min="8" max="40" value="20">
+      </div>
+      <div>
+        <label>目标行数</label>
+        <input id="img-target-rows" type="number" min="8" max="40" value="20">
+      </div>
+    </div>
+
+    <label>生成模式</label>
+    <select id="img-mode">
+      <option value="visual" selected>visual 视觉优先</option>
+      <option value="balanced">balanced 平衡</option>
+      <option value="playable">playable 玩法优先</option>
+    </select>
+
+    <label>色板模式</label>
+    <select id="img-palette-mode">
+      <option value="builtInOnly">builtInOnly 内置色</option>
+      <option value="autoPalette">autoPalette 自动色</option>
+      <option value="hybrid" selected>hybrid 混合</option>
+    </select>
+
+    <div class="row">
+      <label class="chip"><input id="img-auto-color-count" type="checkbox" checked> 自动颜色数</label>
+      <div class="image-status">推荐颜色数：<b id="img-recommended-colors">5</b></div>
+    </div>
+
+    <div class="image-import-grid">
+      <div>
+        <label>最少颜色种类</label>
+        <input id="img-min-colors" type="number" min="1" max="12" value="3">
+      </div>
+      <div>
+        <label>最大颜色种类</label>
+        <input id="img-max-colors" type="number" min="3" max="12" value="8">
+      </div>
+      <div>
+        <label>小区域阈值</label>
+        <input id="img-min-region" type="number" min="1" max="20" value="2">
+      </div>
+      <div>
+        <label>最终颜色数</label>
+        <input id="img-final-colors" type="number" min="1" max="12" value="5">
+      </div>
+      <div>
+        <label>每色最少格</label>
+        <input id="img-min-blocks" type="number" min="0" max="99" value="3">
+      </div>
+      <div>
+        <label>每色最多格</label>
+        <input id="img-max-blocks" type="number" min="1" max="9999" value="999">
+      </div>
+      <div>
+        <label>Alpha 阈值</label>
+        <input id="img-alpha-threshold" type="number" min="0" max="255" value="80">
+      </div>
+      <div>
+        <label>不透明占比</label>
+        <input id="img-opaque-ratio" type="number" min="0" max="1" step="0.05" value="0.35">
+      </div>
+    </div>
+
+    <div class="image-import-grid">
+      <div>
+        <label>裁切模式</label>
+        <select id="img-crop-mode">
+          <option value="autoTrim" selected>autoTrim</option>
+          <option value="fit">fit</option>
+          <option value="fill">fill</option>
+        </select>
+      </div>
+      <div>
+        <label>轮廓模式</label>
+        <select id="img-outline-mode">
+          <option value="none" selected>none</option>
+          <option value="outer">outer</option>
+          <option value="smartOuter">smartOuter</option>
+        </select>
+      </div>
+    </div>
+
+    <label>细节保护</label>
+    <select id="img-detail-protection">
+      <option value="low">low</option>
+      <option value="medium">medium</option>
+      <option value="high" selected>high</option>
+    </select>
+
+    <div class="row">
+      <label class="chip"><input id="img-smooth-edges" type="checkbox" checked> 平滑边缘</label>
+      <label class="chip"><input id="img-dithering" type="checkbox"> 抖动</label>
+    </div>
+
+    <label>导图允许颜色</label>
+    <div id="image-allowed-colors" class="image-color-list"></div>
+    <label>导图色板</label>
+    <div id="image-palette-swatches" class="image-color-list"></div>
+    <div class="image-import-grid">
+      <input id="img-new-color-name" placeholder="颜色名">
+      <input id="img-new-color-hex" placeholder="#9ea4ad">
+    </div>
+    <button class="full" data-action="image-add-color">新增颜色</button>
+
+    <div class="grid3">
+      <button class="main" data-action="image-preview">生成预览</button>
+      <button data-action="image-apply">生成到棋盘</button>
+      <button data-action="image-reset">恢复默认</button>
+    </div>
+    <button class="full" data-action="image-clear">清空预览</button>
+
+    <label>网格结果预览</label>
+    <div class="image-preview-box" id="image-grid-preview"><span class="muted">点击生成预览后显示</span></div>
+    <div id="image-preview-stats" class="image-status">等待生成预览。</div>
+  </div>
+  <div class="card">
+    <h4>弹珠速度</h4>
+    <label>初始发射速度 <span class="val" id="v-speed">14</span></label>
+    <input type="range" id="i-speed" min="4" max="40" value="14">
+    <label>基础弹力系数 <span class="val" id="v-restitution">0.92</span></label>
+    <input type="range" id="i-restitution" min="0.5" max="1" step="0.01" value="0.92">
+    <label>每次碰撞增速 <span class="val" id="v-restitution-gain">0.04</span></label>
+    <input type="range" id="i-restitution-gain" min="0" max="0.15" step="0.005" value="0.04">
+    <div class="row">
+      <div>
+        <label>最低速度 <span class="val" id="v-min-speed">14</span></label>
+        <input type="range" id="i-min-speed" min="1" max="40" value="14">
+      </div>
+      <div>
+        <label>最高速度 <span class="val" id="v-max-speed">25</span></label>
+        <input type="range" id="i-max-speed" min="10" max="60" value="25">
+      </div>
+    </div>
+    <p class="muted">无摩擦、无空气阻力；碰撞越多弹力与速度越高，受上下限约束。</p>
+  </div>
+
+  <div class="card">
+    <h4>动态偏转（防卡关）</h4>
+    <label>本关期望消耗弹珠数</label>
+    <input id="play-expected-balls" type="number" min="1" max="999" value="15">
+    <p class="muted">已发射：<b id="play-balls-fired">0</b> · 保底：<span id="play-guarantee-status">未触发</span></p>
+    <h4 style="margin-top:10px">未达保底（远离同色）</h4>
+    <div class="row">
+      <div>
+        <label>普通偏转 °</label>
+        <input id="play-deflect-below-normal" type="number" min="0" max="45" value="12">
+      </div>
+      <div>
+        <label>无敌偏转 °</label>
+        <input id="play-deflect-below-invincible" type="number" min="0" max="45" value="8">
+      </div>
+    </div>
+    <h4 style="margin-top:10px">已达保底（靠近同色）</h4>
+    <div class="row">
+      <div>
+        <label>普通偏转 °</label>
+        <input id="play-deflect-above-normal" type="number" min="0" max="45" value="18">
+      </div>
+      <div>
+        <label>无敌偏转 °</label>
+        <input id="play-deflect-above-invincible" type="number" min="0" max="45" value="14">
+      </div>
+    </div>
+    <p class="muted">撞墙后在物理反弹角上叠加偏转：未保底远离同色块，已保底偏向同色块。</p>
+  </div>
+
+  <div class="card">
+    <h4>炮口弹珠序列</h4>
+    <div id="cannon-queue-rows"></div>
+    <button class="full" data-action="add-cannon-segment">添加发射区间</button>
+    <button class="full" data-action="apply-cannon-queue">应用序列配置</button>
+    <p class="muted">按「第几颗弹珠」区间配置颜色权重；炮口预览下一颗颜色。</p>
+  </div>
+</div>
+
+<div id="stage">
+  <div id="top">
+    <button class="main" data-action="edit-mode">编辑模式</button>
+    <button data-action="play-mode">试玩模式</button>
+    <button data-action="reset-play">重置试玩</button>
+    <span id="play-hint" class="muted" style="display:none">炮口显示下一颗颜色 · 拖动瞄准后松手发射</span>
+    <span id="play-status" class="muted"></span>
+    <button class="warn" data-action="validate">校验</button>
+    <button data-action="run-simulation">模拟 100 次</button>
+    <button class="main" data-action="export-json">导出 JSON</button>
+  </div>
+  <div id="canvas-container"></div>
+</div>
+
+<div id="right">
+  <h3>统计与发射区</h3>
+
+  <div class="card">
+    <h4>当前选择</h4>
+    <div>
+      <span id="selected-dot" class="dot"></span>
+      <b id="selected-name">红</b>
+    </div>
+    <p class="muted">当前工具：<span id="tool-name">画笔</span>；模式：<span id="mode-name">编辑</span>；场上球：<span id="live-ball-count">0</span></p>
+  </div>
+
+  <div class="card">
+    <h4>木块统计</h4>
+    <div id="block-stats" class="grid4"></div>
+  </div>
+
+  <div class="card">
+    <h4>球数统计</h4>
+    <div id="ball-stats" class="grid4"></div>
+  </div>
+
+  <div class="card">
+    <h4>颜色供需与难度</h4>
+    <div id="demand-table"></div>
+    <div id="difficulty-report" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h4>三个弹珠产生区</h4>
+    <div id="emitters"></div>
+    <button class="main full" data-action="apply-emitters">应用产生区配置</button>
+    <p class="muted">设置行数、每行球数、最大行数，并给每一行选择颜色；第 1 行优先释放。</p>
+  </div>
+
+  <div class="card">
+    <h4>校验结果</h4>
+    <ul id="validation-list"></ul>
+  </div>
+
+  <div class="card">
+    <h4>自动模拟报告</h4>
+    <div class="row">
+      <div>
+        <label>模拟次数</label>
+        <input id="simulation-count" type="number" min="10" max="1000" value="100">
+      </div>
+      <div>
+        <label>随机种子</label>
+        <input id="simulation-seed" type="number" value="20260430">
+      </div>
+    </div>
+    <button class="full" data-action="run-simulation">运行批量模拟</button>
+    <ul id="simulation-list"></ul>
+  </div>
+
+  <div class="card">
+    <h4>测试结果</h4>
+    <ul id="test-list"></ul>
+    <button class="full" data-action="run-tests">运行自测</button>
+  </div>
+
+  <div class="card">
+    <h4>JSON 输出</h4>
+    <textarea id="json-output" placeholder="点击导出 JSON 后显示"></textarea>
+    <div class="row">
+      <button class="main" data-action="export-json">导出到文本框</button>
+      <button data-action="download-level-json">下载 JSON 文件</button>
+    </div>
+    <button class="full" data-action="copy-json">复制 JSON 文本</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+var App = {};
+
+var colorRegistry = {
+  red:    {id:'red',    name:'红',   hex:'#ff4d4d', builtIn:true},
+  blue:   {id:'blue',   name:'蓝',   hex:'#4d94ff', builtIn:true},
+  green:  {id:'green',  name:'绿',   hex:'#4db34d', builtIn:true},
+  yellow: {id:'yellow', name:'黄',   hex:'#ffeb3b', builtIn:true},
+  pink:   {id:'pink',   name:'粉',   hex:'#f48fb1', builtIn:true},
+  cyan:   {id:'cyan',   name:'青',   hex:'#00bcd4', builtIn:true},
+  orange: {id:'orange', name:'橙',   hex:'#ff9800', builtIn:true},
+  purple: {id:'purple', name:'紫',   hex:'#9c27b0', builtIn:true},
+  black:  {id:'black',  name:'黑',   hex:'#111111', builtIn:true},
+  gray:   {id:'gray',   name:'灰',   hex:'#9ea4ad', builtIn:true},
+  white:  {id:'white',  name:'白',   hex:'#f2f4f7', builtIn:true},
+  navy:   {id:'navy',   name:'深蓝', hex:'#2f3b63', builtIn:true},
+  brown:  {id:'brown',  name:'棕',   hex:'#8b5a2b', builtIn:true}
+};
+var THEME = colorRegistry;
+var autoColorCounter = 1;
+
+var CONF = {
+  W: 640,
+  H: 800,
+  COLS: 20,
+  ROWS: 20,
+  BOTTOM: 20
+};
+
+var activeKeys = ['red','blue','green','yellow','black','gray','white','navy','orange'];
+var selectedKey = 'red';
+var currentTool = 'paint';
+var mode = 'edit';
+
+var board = [];
+var blocks = [];
+var balls = [];
+var gridMap = new Map();
+
+var engine = null;
+var render = null;
+var isLooping = false;
+var lastTime = 0;
+
+
+var imageImportState = {
+  file:null,
+  image:null,
+  previewGrid:null,
+  previewStats:null,
+  lastAppliedConfig:null,
+  sourceCanvas:null,
+  tempCanvas:null,
+  cropCanvas:null,
+  config:{
+    targetCols:20,
+    targetRows:20,
+    mode:'visual',
+    paletteMode:'hybrid',
+    autoDetectColorCount:true,
+    minColorKinds:3,
+    maxColorKinds:8,
+    finalColorCount:5,
+    recommendedColorCount:5,
+    allowedColors:[],
+    minBlocksPerColor:3,
+    maxBlocksPerColor:999,
+    alphaThreshold:80,
+    opaqueRatioThreshold:0.35,
+    cropMode:'autoTrim',
+    minRegionSize:2,
+    smoothEdges:true,
+    detailProtection:'high',
+    outlineMode:'none',
+    dithering:false
+  }
+};
+var emitterConfigs = [
+  {
+    rows: 4,
+    ballsPerRow: 3,
+    maxRows: 10,
+    rowColors: ['red','blue','green','black']
+  },
+  {
+    rows: 4,
+    ballsPerRow: 3,
+    maxRows: 10,
+    rowColors: ['blue','yellow','red','green']
+  },
+  {
+    rows: 4,
+    ballsPerRow: 3,
+    maxRows: 10,
+    rowColors: ['black','yellow','red','blue']
+  }
+];
+
+var emitterQueues = [[],[],[]];
+var runtimeEmitters = [[],[],[]];
+var MatterApi = null;
+
+var BALL_RADIUS = 7;
+var CANNON_Y = 42;
+var levelCleared = false;
+var collisionHandlerBound = false;
+var canvasInputBound = false;
+var cannon = {
+  x: CONF.W / 2,
+  y: CANNON_Y,
+  angle: Math.PI / 2,
+  aiming: false
+};
+var pointerState = { active: false };
+
+var playSession = {
+  ballsFired: 0,
+  shotIndex: 0,
+  nextBallColor: 'red'
+};
+
+var playConfig = {
+  expectedBallCost: 15,
+  belowThreshold: { normalDeflectDeg: 12, invincibleDeflectDeg: 8 },
+  atThreshold: { normalDeflectDeg: 18, invincibleDeflectDeg: 14 },
+  speed: {
+    launchSpeed: 14,
+    baseRestitution: 0.92,
+    restitutionGainPerHit: 0.04,
+    speedGainPerHit: 0.06,
+    minSpeed: 14,
+    maxSpeed: 25
+  },
+  cannonQueue: [
+    {
+      shotFrom: 1,
+      shotTo: 999,
+      weights: [
+        { colorId: 'red', weight: 1 },
+        { colorId: 'blue', weight: 1 },
+        { colorId: 'green', weight: 1 },
+        { colorId: 'yellow', weight: 1 }
+      ]
+    }
+  ]
+};
+
+function $(id){
+  return document.getElementById(id);
+}
+
+function clamp(v,min,max){
+  return Math.max(min, Math.min(max, v));
+}
+
+function getColorDef(id){
+  return colorRegistry[id] || colorRegistry.red;
+}
+
+function getCellColorId(cell){
+  return cell ? (cell.colorId || cell.color || null) : null;
+}
+
+function getColorHex(id){
+  return getColorDef(id).hex;
+}
+
+function getColorName(id){
+  return getColorDef(id).name;
+}
+
+function normalizeColorId(id){
+  if(colorRegistry[id]) return id;
+  return activeKeys[0] || 'red';
+}
+
+function registerAutoColor(hex,name,source){
+  hex = normalizeHex(hex);
+  var existing = Object.keys(colorRegistry).find(function(key){
+    return colorRegistry[key].hex.toLowerCase() === hex.toLowerCase();
+  });
+  if(existing) return existing;
+  var id = 'auto_' + autoColorCounter++;
+  colorRegistry[id] = {
+    id:id,
+    name:name || ('自动' + (autoColorCounter - 1)),
+    hex:hex,
+    builtIn:false,
+    source:source || 'image',
+    locked:false
+  };
+  if(activeKeys.indexOf(id) < 0) activeKeys.push(id);
+  return id;
+}
+
+function normalizeHex(hex){
+  var clean = String(hex || '').trim();
+  if(clean[0] !== '#') clean = '#' + clean;
+  if(/^#[0-9a-fA-F]{3}$/.test(clean)){
+    clean = '#' + clean[1] + clean[1] + clean[2] + clean[2] + clean[3] + clean[3];
+  }
+  if(!/^#[0-9a-fA-F]{6}$/.test(clean)) return '#9ea4ad';
+  return clean.toLowerCase();
+}
+
+function getPaletteExport(){
+  return Object.keys(colorRegistry).map(function(id){
+    var color = colorRegistry[id];
+    return {
+      id:color.id || id,
+      name:color.name,
+      hex:color.hex,
+      builtIn:!!color.builtIn,
+      source:color.source || (color.builtIn ? 'builtIn' : 'custom')
+    };
+  });
+}
+
+function toast(text){
+  var el = $('toast');
+  el.innerText = text;
+  el.style.display = 'block';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(function(){
+    el.style.display = 'none';
+  },1600);
+}
+
+function bindSliders(){
+  ['speed','restitution','restitution-gain','min-speed','max-speed'].forEach(function(id){
+    var input = $('i-' + id);
+    var val = $('v-' + id);
+    if(input && val){
+      val.innerText = input.value;
+      input.addEventListener('input', function(){
+        val.innerText = input.value;
+      });
+    }
+  });
+}
+
+function readPlayConfigFromUI(){
+  var cfg = {
+    expectedBallCost: clamp(parseInt(($('play-expected-balls') || {}).value || 15, 10), 1, 999),
+    belowThreshold: {
+      normalDeflectDeg: clamp(parseFloat(($('play-deflect-below-normal') || {}).value || 12), 0, 45),
+      invincibleDeflectDeg: clamp(parseFloat(($('play-deflect-below-invincible') || {}).value || 8), 0, 45)
+    },
+    atThreshold: {
+      normalDeflectDeg: clamp(parseFloat(($('play-deflect-above-normal') || {}).value || 18), 0, 45),
+      invincibleDeflectDeg: clamp(parseFloat(($('play-deflect-above-invincible') || {}).value || 14), 0, 45)
+    },
+    speed: (function(){
+      var launchSpeed = parseFloat(($('i-speed') || {}).value || 14);
+      return {
+        launchSpeed: launchSpeed,
+        baseRestitution: parseFloat(($('i-restitution') || {}).value || 0.92),
+        restitutionGainPerHit: parseFloat(($('i-restitution-gain') || {}).value || 0.04),
+        speedGainPerHit: parseFloat(($('i-restitution-gain') || {}).value || 0.04) * 1.5,
+        minSpeed: parseFloat(($('i-min-speed') || {}).value || launchSpeed),
+        maxSpeed: parseFloat(($('i-max-speed') || {}).value || 25)
+      };
+    })(),
+    cannonQueue: playConfig.cannonQueue.slice()
+  };
+  playConfig = cfg;
+  return cfg;
+}
+
+function syncPlayConfigToUI(){
+  var c = playConfig;
+  if($('play-expected-balls')) $('play-expected-balls').value = c.expectedBallCost;
+  if($('play-deflect-below-normal')) $('play-deflect-below-normal').value = c.belowThreshold.normalDeflectDeg;
+  if($('play-deflect-below-invincible')) $('play-deflect-below-invincible').value = c.belowThreshold.invincibleDeflectDeg;
+  if($('play-deflect-above-normal')) $('play-deflect-above-normal').value = c.atThreshold.normalDeflectDeg;
+  if($('play-deflect-above-invincible')) $('play-deflect-above-invincible').value = c.atThreshold.invincibleDeflectDeg;
+  if($('i-speed')) $('i-speed').value = c.speed.launchSpeed;
+  if($('i-restitution')) $('i-restitution').value = c.speed.baseRestitution;
+  if($('i-restitution-gain')) $('i-restitution-gain').value = c.speed.restitutionGainPerHit;
+  if($('i-min-speed')) $('i-min-speed').value = c.speed.minSpeed;
+  if($('i-max-speed')) $('i-max-speed').value = c.speed.maxSpeed;
+  ['speed','restitution','restitution-gain','min-speed','max-speed'].forEach(function(id){
+    var input = $('i-' + id);
+    var val = $('v-' + id);
+    if(input && val) val.innerText = input.value;
+  });
+}
+
+function isGuaranteeActive(){
+  var expected = clamp(
+    parseInt(($('play-expected-balls') || {}).value || playConfig.expectedBallCost, 10),
+    1,
+    999
+  );
+  return playSession.ballsFired >= expected;
+}
+
+function getBallRestitution(){
+  return readPlayConfigFromUI().speed.baseRestitution;
+}
+
+function getLaunchSpeed(){
+  return readPlayConfigFromUI().speed.launchSpeed;
+}
+
+function getZeroFrictionMaterial(){
+  return {
+    friction: 0,
+    frictionStatic: 0,
+    frictionAir: 0
+  };
+}
+
+function resetPlaySession(){
+  playSession.ballsFired = 0;
+  playSession.shotIndex = 0;
+  rollNextBallColor();
+}
+
+function rollNextBallColor(){
+  playSession.nextBallColor = pickColorForShot(playSession.shotIndex + 1);
+  return playSession.nextBallColor;
+}
+
+function weightedPickColor(weights){
+  if(!weights || !weights.length) return randomActiveColor();
+  var total = 0;
+  weights.forEach(function(w){ total += Math.max(0, parseFloat(w.weight) || 0); });
+  if(total <= 0) return randomActiveColor();
+  var roll = Math.random() * total;
+  var acc = 0;
+  for(var i = 0; i < weights.length; i++){
+    acc += Math.max(0, parseFloat(weights[i].weight) || 0);
+    if(roll <= acc) return normalizeColorId(weights[i].colorId);
+  }
+  return normalizeColorId(weights[weights.length - 1].colorId);
+}
+
+function getCannonSegmentForShot(shotNum){
+  var queue = playConfig.cannonQueue || [];
+  for(var i = 0; i < queue.length; i++){
+    var seg = queue[i];
+    if(shotNum >= seg.shotFrom && shotNum <= seg.shotTo) return seg;
+  }
+  return queue[queue.length - 1] || null;
+}
+
+function pickColorForShot(shotNum){
+  var seg = getCannonSegmentForShot(shotNum);
+  if(!seg || !seg.weights || !seg.weights.length) return randomActiveColor();
+  return weightedPickColor(seg.weights);
+}
+
+function peekNextBallColor(){
+  return playSession.nextBallColor || pickColorForShot(playSession.shotIndex + 1);
+}
+
+function renderCannonQueueEditor(){
+  var box = $('cannon-queue-rows');
+  if(!box) return;
+  box.innerHTML = '';
+  playConfig.cannonQueue.forEach(function(seg, index){
+    var card = document.createElement('div');
+    card.className = 'emitter';
+    card.innerHTML =
+      '<b>区间 #' + (index + 1) + '</b>' +
+      '<div class="row">' +
+        '<div><label>起始弹珠序号</label><input type="number" min="1" data-cq-from value="' + seg.shotFrom + '"></div>' +
+        '<div><label>结束弹珠序号</label><input type="number" min="1" data-cq-to value="' + seg.shotTo + '"></div>' +
+      '</div>' +
+      '<label>颜色权重</label><div data-cq-weights class="image-color-list"></div>' +
+      '<button class="full" data-action="remove-cannon-segment" data-index="' + index + '">删除区间</button>';
+    box.appendChild(card);
+    var weightsBox = card.querySelector('[data-cq-weights]');
+    activeKeys.forEach(function(key){
+      var existing = seg.weights.find(function(w){ return w.colorId === key; });
+      var weight = existing ? existing.weight : 0;
+      var chip = document.createElement('label');
+      chip.className = 'image-color-chip';
+      chip.innerHTML =
+        '<span class="dot" style="background:' + getColorHex(key) + '"></span>' +
+        '<span>' + getColorName(key) + '</span>' +
+        '<input type="number" min="0" max="99" step="1" data-cq-color="' + key + '" value="' + weight + '">';
+      weightsBox.appendChild(chip);
+    });
+  });
+}
+
+function readCannonQueueFromEditor(){
+  var box = $('cannon-queue-rows');
+  if(!box) return playConfig.cannonQueue;
+  var segments = [];
+  box.querySelectorAll('.emitter').forEach(function(card){
+    var fromInput = card.querySelector('[data-cq-from]');
+    var toInput = card.querySelector('[data-cq-to]');
+    var weights = [];
+    card.querySelectorAll('[data-cq-color]').forEach(function(input){
+      var w = parseFloat(input.value || 0);
+      if(w > 0) weights.push({ colorId: input.dataset.cqColor, weight: w });
+    });
+    segments.push({
+      shotFrom: clamp(parseInt((fromInput || {}).value || 1, 10), 1, 9999),
+      shotTo: clamp(parseInt((toInput || {}).value || 999, 10), 1, 9999),
+      weights: weights
+    });
+  });
+  if(!segments.length){
+    segments.push({
+      shotFrom: 1,
+      shotTo: 999,
+      weights: activeKeys.map(function(k){ return { colorId: k, weight: 1 }; })
+    });
+  }
+  playConfig.cannonQueue = segments;
+  return segments;
+}
+
+function initPlayConfigUI(){
+  syncPlayConfigToUI();
+  renderCannonQueueEditor();
+  renderPowerupHpConfig();
+}
+
+var POWERUP_REGISTRY = {
+  powerup_double: {
+    id: 'powerup_double',
+    label: '翻倍',
+    fill: '#ffd700',
+    stroke: '#fff8dc',
+    defaultHp: 1
+  },
+  powerup_invincible: {
+    id: 'powerup_invincible',
+    label: '无敌',
+    fill: '#7c4dff',
+    stroke: '#e040fb',
+    defaultHp: 1
+  },
+  powerup_spike: {
+    id: 'powerup_spike',
+    label: '尖刺',
+    fill: '#c62828',
+    stroke: '#ff5252',
+    defaultHp: 1
+  },
+  powerup_hard: {
+    id: 'powerup_hard',
+    label: '坚硬',
+    fill: '#546e7a',
+    stroke: '#90a4ae',
+    defaultHp: 2
+  }
+};
+
+var powerupHpConfig = {
+  powerup_double: 1,
+  powerup_invincible: 1,
+  powerup_spike: 1,
+  powerup_hard: 2
+};
+
+function isPowerupType(type){
+  return !!POWERUP_REGISTRY[type];
+}
+
+function toolToPowerupType(tool){
+  if(!tool || tool.indexOf('powerup-') !== 0) return null;
+  return tool.replace(/-/g, '_');
+}
+
+function getPowerupDef(type){
+  return POWERUP_REGISTRY[type] || POWERUP_REGISTRY.powerup_double;
+}
+
+function getPowerupDefaultHp(type){
+  var cfg = powerupHpConfig[type];
+  if(typeof cfg === 'number') return clamp(cfg, 1, 99);
+  return getPowerupDef(type).defaultHp || 1;
+}
+
+function readPowerupHpConfigFromUI(){
+  Object.keys(POWERUP_REGISTRY).forEach(function(type){
+    var input = document.querySelector('[data-powerup-hp="' + type + '"]');
+    if(input){
+      powerupHpConfig[type] = clamp(parseInt(input.value || getPowerupDef(type).defaultHp, 10), 1, 99);
+    }
+  });
+  return powerupHpConfig;
+}
+
+function renderPowerupHpConfig(){
+  var box = $('powerup-hp-config');
+  if(!box) return;
+  box.innerHTML = '';
+  Object.keys(POWERUP_REGISTRY).forEach(function(type){
+    var def = getPowerupDef(type);
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<label>' + def.label + ' 生命</label>' +
+      '<input type="number" min="1" max="99" data-powerup-hp="' + type + '" value="' + (powerupHpConfig[type] || def.defaultHp) + '">';
+    box.appendChild(wrap);
+  });
+}
+
+function createPowerupCell(type){
+  readPowerupHpConfigFromUI();
+  var hp = getPowerupDefaultHp(type);
+  return {
+    type: type,
+    hp: hp,
+    maxHp: hp,
+    isTarget: false
+  };
+}
+
+function getPowerupLabelText(cell){
+  var def = getPowerupDef(cell.type);
+  var hp = cell.hp || 1;
+  if(hp > 1) return def.label + '\n' + hp;
+  return def.label;
+}
+
+function isTargetCell(cell){
+  return cell && cell.type === 'normal';
+}
+
+function getBlockRenderStyle(cell, colorKey){
+  if(isPowerupType(cell.type)){
+    var def = getPowerupDef(cell.type);
+    return {fillStyle:def.fill, strokeStyle:def.stroke, lineWidth:2};
+  }
+  return {
+    fillStyle:getColorHex(colorKey),
+    strokeStyle:mode === 'edit' ? '#000' : '#111',
+    lineWidth:mode === 'edit' ? 1 : 0.5
+  };
+}
+
+function countTargetBlocks(){
+  var count = 0;
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      if(isTargetCell(board[r][c])) count++;
+    }
+  }
+  return count;
+}
+
+function updatePlayStatusUI(){
+  var live = balls.filter(function(b){ return !b.isRemoving; }).length;
+  var liveEl = $('live-ball-count');
+  if(liveEl) liveEl.innerText = String(live);
+
+  var firedEl = $('play-balls-fired');
+  if(firedEl) firedEl.innerText = String(playSession.ballsFired);
+
+  var guaranteeEl = $('play-guarantee-status');
+  if(guaranteeEl){
+    var active = isGuaranteeActive();
+    guaranteeEl.innerText = active ? '已触发（≥' + playConfig.expectedBallCost + '）' : '未触发';
+    guaranteeEl.style.color = active ? 'var(--accent)' : '';
+  }
+
+  var status = $('play-status');
+  if(status && mode === 'play'){
+    if(levelCleared){
+      status.innerText = '已通关';
+      status.style.color = 'var(--accent)';
+    }else{
+      status.innerText = '剩余色块 ' + countTargetBlocks() + ' · 已发射 ' + playSession.ballsFired;
+      status.style.color = '';
+    }
+  }
+
+  var hint = $('play-hint');
+  if(hint) hint.style.display = mode === 'play' ? 'inline' : 'none';
+}
+
+function checkWinCondition(){
+  if(mode !== 'play' || levelCleared) return;
+  if(countTargetBlocks() > 0) return;
+  levelCleared = true;
+  toast('通关！已消除所有色块');
+  updatePlayStatusUI();
+}
+
+function initBoard(){
+  board = [];
+  for(var r = 0; r < CONF.ROWS; r++){
+    board[r] = [];
+    for(var c = 0; c < CONF.COLS; c++){
+      board[r][c] = null;
+    }
+  }
+  generateSimpleShape(false);
+}
+
+function resizeBoardFromInput(){
+  CONF.COLS = clamp(parseInt($('cols').value || 20, 10), 8, 40);
+  CONF.ROWS = clamp(parseInt($('rows').value || 20, 10), 8, 40);
+  initBoard();
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  toast('已应用棋盘尺寸');
+}
+
+function renderColorPool(){
+  var box = $('color-pool');
+  box.innerHTML = '';
+
+  Object.keys(THEME).forEach(function(k){
+    var chip = document.createElement('div');
+    chip.className = 'chip' + (selectedKey === k ? ' active' : '');
+    chip.dataset.color = k;
+
+    var checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = activeKeys.indexOf(k) >= 0;
+    checkbox.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      toggleColor(k, checkbox.checked);
+    });
+
+    var dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = getColorHex(k);
+
+    var name = document.createElement('span');
+    name.textContent = getColorName(k);
+
+    chip.appendChild(checkbox);
+    chip.appendChild(dot);
+    chip.appendChild(name);
+
+    chip.addEventListener('click', function(){
+      selectColor(k);
+    });
+
+    box.appendChild(chip);
+  });
+}
+
+function toggleColor(key,on){
+  if(on && activeKeys.indexOf(key) < 0){
+    activeKeys.push(key);
+  }
+
+  if(!on){
+    activeKeys = activeKeys.filter(function(x){
+      return x !== key;
+    });
+  }
+
+  if(activeKeys.indexOf(selectedKey) < 0){
+    selectedKey = activeKeys[0] || 'red';
+  }
+
+  renderColorPool();
+  if(!imageImportState.previewGrid){
+    imageImportState.config.allowedColors = activeKeys.slice();
+    renderImageAllowedColors();
+  }
+  updateAllPanels();
+}
+
+function selectColor(key){
+  selectedKey = key;
+  setTool('paint');
+  renderColorPool();
+  updateAllPanels();
+}
+
+function setTool(tool){
+  currentTool = tool;
+
+  document.querySelectorAll('.tool').forEach(function(btn){
+    btn.classList.toggle('active', btn.dataset.tool === tool);
+  });
+
+  var map = {
+    paint:'画笔',
+    erase:'橡皮',
+    fill:'填充',
+    picker:'吸管',
+    'powerup-double':'翻倍',
+    'powerup-invincible':'无敌',
+    'powerup-spike':'尖刺',
+    'powerup-hard':'坚硬'
+  };
+
+  $('tool-name').innerText = map[tool] || tool;
+}
+
+function createEngine(){
+  if(!window.Matter){
+    alert('错误：未找到 matter.min.js，请检查本地文件！');
+    return;
+  }
+
+  MatterApi = window.Matter;
+
+  var Engine = MatterApi.Engine;
+  var Render = MatterApi.Render;
+  var World = MatterApi.World;
+  var Mouse = MatterApi.Mouse;
+  var MouseConstraint = MatterApi.MouseConstraint;
+  var Events = MatterApi.Events;
+
+  if(render && render.canvas){
+    render.canvas.remove();
+    canvasInputBound = false;
+  }
+
+  if(engine){
+    World.clear(engine.world);
+  }
+
+  isLooping = false;
+
+  engine = Engine.create({
+    enableSleeping: false
+  });
+  engine.gravity.y = 0;
+  engine.positionIterations = 80;
+  engine.velocityIterations = 12;
+  engine.constraintIterations = 4;
+  if(engine.world){
+    engine.world.friction = 0;
+    engine.world.frictionAir = 0;
+    engine.world.frictionStatic = 0;
+  }
+
+  render = Render.create({
+    element: $('canvas-container'),
+    engine: engine,
+    options: {
+      width: CONF.W,
+      height: CONF.H,
+      wireframes: false,
+      background: '#050505'
+    }
+  });
+
+  Render.run(render);
+
+  Events.on(render, 'afterRender', drawEditorGrid);
+
+  if(!collisionHandlerBound){
+    Events.on(engine, 'collisionStart', handleCollisionStart);
+    collisionHandlerBound = true;
+  }
+
+  bindCanvasInput(render.canvas);
+
+  cannon.x = CONF.W / 2;
+  cannon.y = CANNON_Y;
+
+  isLooping = true;
+  requestAnimationFrame(mainLoop);
+}
+
+function bindCanvasInput(canvas){
+  if(!canvas || canvasInputBound) return;
+  canvasInputBound = true;
+
+  canvas.addEventListener('mousedown', onCanvasPointerDown);
+  canvas.addEventListener('mousemove', onCanvasPointerMove);
+  canvas.addEventListener('mouseup', onCanvasPointerUp);
+  canvas.addEventListener('mouseleave', onCanvasPointerUp);
+}
+
+function getCanvasPoint(evt, canvas){
+  var rect = canvas.getBoundingClientRect();
+  var scaleX = CONF.W / rect.width;
+  var scaleY = CONF.H / rect.height;
+  return {
+    x:(evt.clientX - rect.left) * scaleX,
+    y:(evt.clientY - rect.top) * scaleY
+  };
+}
+
+function isNearCannon(x,y){
+  var dx = x - cannon.x;
+  var dy = y - cannon.y;
+  return dx * dx + dy * dy <= 55 * 55;
+}
+
+function clampCannonAngle(angle){
+  var minA = Math.PI * 0.15;
+  var maxA = Math.PI * 0.85;
+  return clamp(angle, minA, maxA);
+}
+
+function updateCannonAngleFromPoint(x,y){
+  cannon.angle = clampCannonAngle(Math.atan2(y - cannon.y, x - cannon.x));
+}
+
+function onCanvasPointerDown(evt){
+  if(!render || !render.canvas) return;
+  var point = getCanvasPoint(evt, render.canvas);
+
+  if(mode === 'edit'){
+    handleBoardClick(point.x, point.y);
+    return;
+  }
+
+  if(mode === 'play' && !levelCleared && isNearCannon(point.x, point.y)){
+    pointerState.active = true;
+    cannon.aiming = true;
+    updateCannonAngleFromPoint(point.x, point.y);
+  }
+}
+
+function onCanvasPointerMove(evt){
+  if(!render || mode !== 'play' || !pointerState.active) return;
+  var point = getCanvasPoint(evt, render.canvas);
+  updateCannonAngleFromPoint(point.x, point.y);
+}
+
+function onCanvasPointerUp(evt){
+  if(mode !== 'play' || !pointerState.active) return;
+
+  fireCannonBall();
+
+  pointerState.active = false;
+  cannon.aiming = false;
+}
+
+function drawEditorGrid(){
+  if(!render || !render.context) return;
+
+  var ctx = render.context;
+  var cellSize = CONF.W / CONF.COLS;
+  var top = CONF.H - CONF.BOTTOM - CONF.ROWS * cellSize;
+  var bottom = CONF.H - CONF.BOTTOM;
+
+  ctx.save();
+  ctx.strokeStyle = mode === 'edit' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+
+  for(var c = 0; c <= CONF.COLS; c++){
+    var x = Math.round(c * cellSize) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.stroke();
+  }
+
+  for(var r = 0; r <= CONF.ROWS; r++){
+    var y = Math.round(bottom - r * cellSize) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CONF.W, y);
+    ctx.stroke();
+  }
+
+  if(mode === 'edit'){
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.font = '10px Consolas';
+    for(c = 0; c < CONF.COLS; c++){
+      ctx.fillText(String(c), c * cellSize + 4, top + 12);
+    }
+    for(r = 0; r < CONF.ROWS; r++){
+      ctx.fillText(String(r), 4, bottom - r * cellSize - 4);
+    }
+  }
+
+  if(mode === 'play'){
+    drawCannonOverlay(ctx);
+    drawInvincibleBallEffects(ctx);
+  }
+
+  drawPowerupLabels(ctx, cellSize, top, bottom);
+
+  ctx.restore();
+}
+
+function drawPowerupLabels(ctx, cellSize, top, bottom){
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  var fontSize = Math.max(9, Math.min(13, Math.floor(cellSize * 0.42)));
+
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      var cell = board[r][c];
+      if(!cell || !isPowerupType(cell.type)) continue;
+
+      var x = c * cellSize + cellSize / 2;
+      var y = bottom - r * cellSize - cellSize / 2;
+      var lines = getPowerupLabelText(cell).split('\n');
+
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x - cellSize * 0.42, y - cellSize * 0.38, cellSize * 0.84, cellSize * 0.76);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold ' + fontSize + 'px "Microsoft YaHei",sans-serif';
+      if(lines.length === 1){
+        ctx.fillText(lines[0], x, y);
+      }else{
+        ctx.fillText(lines[0], x, y - fontSize * 0.55);
+        ctx.font = (fontSize - 1) + 'px Consolas,monospace';
+        ctx.fillText(lines[1], x, y + fontSize * 0.55);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawCannonOverlay(ctx){
+  var aimLen = 72;
+  var endX = cannon.x + Math.cos(cannon.angle) * aimLen;
+  var endY = cannon.y + Math.sin(cannon.angle) * aimLen;
+  var nextColor = playSession.nextBallColor || peekNextBallColor();
+
+  ctx.save();
+  ctx.strokeStyle = cannon.aiming ? 'rgba(25,240,198,0.95)' : 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = cannon.aiming ? 3 : 2;
+  ctx.beginPath();
+  ctx.moveTo(cannon.x, cannon.y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1a1a1a';
+  ctx.strokeStyle = cannon.aiming ? '#19f0c6' : '#666';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cannon.x, cannon.y, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cannon.x, cannon.y, 11, 0, Math.PI * 2);
+  ctx.fillStyle = getColorHex(nextColor);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(levelCleared ? '通关' : ('下一颗·' + getColorName(nextColor)), cannon.x, cannon.y - 24);
+  ctx.restore();
+}
+
+function addWalls(){
+  if(!engine || !MatterApi) return;
+
+  var Bodies = MatterApi.Bodies;
+  var World = MatterApi.World;
+
+  var wallOptions = Object.assign({
+    isStatic:true,
+    restitution:getBallRestitution(),
+    render:{fillStyle:'#111'},
+    label:'wall'
+  }, getZeroFrictionMaterial());
+
+  World.add(engine.world, [
+    Bodies.rectangle(CONF.W/2, -50, CONF.W + 200, 100, wallOptions),
+    Bodies.rectangle(-50, CONF.H/2, 100, CONF.H + 200, wallOptions),
+    Bodies.rectangle(CONF.W + 50, CONF.H/2, 100, CONF.H + 200, wallOptions)
+  ]);
+}
+
+function rebuildWorldFromBoard(){
+  if(!engine || !MatterApi) return;
+
+  var World = MatterApi.World;
+  var Bodies = MatterApi.Bodies;
+
+  World.clear(engine.world, false);
+
+  blocks = [];
+  balls = [];
+  gridMap.clear();
+
+  addWalls();
+
+  var cellSize = CONF.W / CONF.COLS;
+
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      var cell = board[r][c];
+      if(!cell) continue;
+
+      var key = getCellColorId(cell) || 'gray';
+      var style = getBlockRenderStyle(cell, key);
+
+      var body = Bodies.rectangle(
+        c * cellSize + cellSize / 2,
+        CONF.H - r * cellSize - cellSize / 2 - CONF.BOTTOM,
+        cellSize,
+        cellSize,
+        Object.assign({
+          isStatic:true,
+          restitution:getBallRestitution(),
+          render:style,
+          logicalKey:isPowerupType(cell.type) ? null : key,
+          blockType:cell.type,
+          hp:isPowerupType(cell.type) ? (cell.hp || 1) : (cell.hp || 1),
+          maxHp:isPowerupType(cell.type) ? (cell.maxHp || cell.hp || 1) : 1,
+          gridPos:{c:c,r:r},
+          label:'block'
+        }, getZeroFrictionMaterial())
+      );
+
+      blocks.push(body);
+      gridMap.set(c + ',' + r, body);
+    }
+  }
+
+  World.add(engine.world, blocks);
+  updatePerimeters();
+}
+
+function handleBoardClick(x,y){
+  var cellSize = CONF.W / CONF.COLS;
+  var c = Math.floor(x / cellSize);
+  var r = Math.floor((CONF.H - CONF.BOTTOM - y) / cellSize);
+
+  if(c < 0 || c >= CONF.COLS || r < 0 || r >= CONF.ROWS){
+    return;
+  }
+
+  if(currentTool === 'paint'){
+    board[r][c] = {
+      type:'normal',
+      color:selectedKey,
+      colorId:selectedKey,
+      colorHex:getColorHex(selectedKey),
+      hp:1,
+      isTarget:true
+    };
+  }else if(toolToPowerupType(currentTool)){
+    board[r][c] = createPowerupCell(toolToPowerupType(currentTool));
+  }else if(currentTool === 'erase'){
+    board[r][c] = null;
+  }else if(currentTool === 'picker'){
+    var cell = board[r][c];
+    if(cell){
+      selectColor(getCellColorId(cell));
+    }
+  }else if(currentTool === 'fill'){
+    floodFill(r,c,selectedKey);
+  }
+
+  rebuildWorldFromBoard();
+  updateAllPanels();
+}
+
+function floodFill(startRow,startCol,color){
+  var start = board[startRow][startCol];
+  var target = start ? start.type + ':' + getCellColorId(start) : 'empty';
+  var queue = [[startRow,startCol]];
+  var seen = new Set();
+
+  while(queue.length){
+    var point = queue.shift();
+    var r = point[0];
+    var c = point[1];
+    var id = r + ',' + c;
+
+    if(seen.has(id)) continue;
+    if(r < 0 || r >= CONF.ROWS || c < 0 || c >= CONF.COLS) continue;
+
+    var cell = board[r][c];
+    var key = cell ? cell.type + ':' + getCellColorId(cell) : 'empty';
+
+    if(key !== target) continue;
+
+    seen.add(id);
+
+    board[r][c] = {
+      type:'normal',
+      color:color,
+      colorId:color,
+      colorHex:getColorHex(color),
+      hp:1,
+      isTarget:true
+    };
+
+    queue.push([r+1,c]);
+    queue.push([r-1,c]);
+    queue.push([r,c+1]);
+    queue.push([r,c-1]);
+  }
+}
+
+function clearBoard(){
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      board[r][c] = null;
+    }
+  }
+
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  toast('已清空棋盘');
+}
+
+function randomActiveColor(){
+  return activeKeys[Math.floor(Math.random() * activeKeys.length)] || 'red';
+}
+
+function generateRandomBoard(){
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      if(Math.random() < 0.08){
+        board[r][c] = null;
+        continue;
+      }
+      var randomColor = randomActiveColor();
+      board[r][c] = {
+        type:'normal',
+        color:randomColor,
+        colorId:randomColor,
+        colorHex:getColorHex(randomColor),
+        hp:1,
+        isTarget:true
+      };
+}
+  }
+
+  rebuildWorldFromBoard();
+  updateAllPanels();
+}
+
+function generateSimpleShape(show){
+  if(show === undefined) show = true;
+
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      board[r][c] = null;
+    }
+  }
+
+  var centerX = (CONF.COLS - 1) / 2;
+  var centerY = (CONF.ROWS - 1) / 2;
+
+  for(r = 1; r < CONF.ROWS - 1; r++){
+    for(c = 1; c < CONF.COLS - 1; c++){
+      var dx = (c - centerX) / (CONF.COLS * 0.42);
+      var dy = (r - centerY) / (CONF.ROWS * 0.42);
+
+      if(dx * dx + dy * dy < 1){
+        var color = Math.abs(dx) + Math.abs(dy) < 0.45 ? 'red' : 'green';
+
+        if(Math.random() < 0.07){
+          color = 'black';
+        }
+
+        if(activeKeys.indexOf(color) < 0){
+          color = randomActiveColor();
+        }
+
+        board[r][c] = {
+          type:'normal',
+          color:color,
+          colorId:color,
+          colorHex:getColorHex(color),
+          hp:1,
+          isTarget:true
+        };
+      }
+    }
+  }
+
+  if(engine){
+    rebuildWorldFromBoard();
+    updateAllPanels();
+    if(show) toast('已生成基础图案');
+  }
+}
+
+function updatePerimeters(){
+  blocks.forEach(function(block){
+
+    var c = block.gridPos.c;
+    var r = block.gridPos.r;
+
+    block.isExposed = [[0,1],[0,-1],[1,0],[-1,0]].some(function(d){
+      var nextC = c + d[0];
+      var nextR = r + d[1];
+
+      if(nextR >= CONF.ROWS) return true;
+      if(nextC < 0 || nextC >= CONF.COLS || nextR < 0) return false;
+
+      return !gridMap.has(nextC + ',' + nextR);
+    });
+
+    block.render.strokeStyle = mode === 'edit' && block.isExposed ? '#ffffff' : '#000000';
+  });
+}
+
+function buildEmitterQueue(config){
+  var rows = clamp(parseInt(config.rows || 1, 10), 1, parseInt(config.maxRows || 10, 10));
+  var ballsPerRow = clamp(parseInt(config.ballsPerRow || 1, 10), 1, 20);
+  var queue = [];
+
+  for(var i = 0; i < rows; i++){
+    var color = config.rowColors[i] || randomActiveColor();
+
+    for(var j = 0; j < ballsPerRow; j++){
+      queue.push(color);
+    }
+  }
+
+  return queue;
+}
+
+function syncEmitterQueuesFromConfigs(){
+  emitterQueues = emitterConfigs.map(function(config){
+    return buildEmitterQueue(config);
+  });
+}
+
+function renderEmittersPanel(){
+  syncEmitterQueuesFromConfigs();
+
+  var box = $('emitters');
+  box.innerHTML = '';
+
+  for(var i = 0; i < 3; i++){
+    var config = emitterConfigs[i];
+    var card = document.createElement('div');
+    card.className = 'emitter';
+
+    card.innerHTML =
+      '<b>产生区 ' + (i + 1) + '</b>' +
+      '<div class="row">' +
+        '<div>' +
+          '<label>行数</label>' +
+          '<input id="emitter-' + i + '-rows" type="number" min="1" max="30" value="' + config.rows + '">' +
+        '</div>' +
+        '<div>' +
+          '<label>每行球数</label>' +
+          '<input id="emitter-' + i + '-balls" type="number" min="1" max="20" value="' + config.ballsPerRow + '">' +
+        '</div>' +
+      '</div>' +
+      '<label>最大行数</label>' +
+      '<input id="emitter-' + i + '-max" type="number" min="1" max="30" value="' + config.maxRows + '">' +
+      '<label>每行颜色，第 1 行优先释放</label>' +
+      '<div id="emitter-row-colors-' + i + '"></div>' +
+      '<label>球序列预览</label>' +
+      '<div class="queue" id="emitter-preview-' + i + '"></div>' +
+      '<button class="full" data-action="release-emitter" data-emitter="' + i + '">试玩发射该区</button>';
+
+    box.appendChild(card);
+    renderEmitterRowColorButtons(i);
+  }
+
+  updateEmitterPreviews();
+}
+
+function renderEmitterRowColorButtons(index){
+  var wrap = $('emitter-row-colors-' + index);
+  if(!wrap) return;
+
+  wrap.innerHTML = '';
+
+  var config = emitterConfigs[index];
+  var rows = clamp(parseInt(config.rows || 1, 10), 1, parseInt(config.maxRows || 10, 10));
+
+  for(var r = 0; r < rows; r++){
+    (function(rowIndex){
+      var div = document.createElement('div');
+      div.className = 'row-color';
+
+      var label = document.createElement('span');
+      label.className = 'muted';
+      label.textContent = '第 ' + (rowIndex + 1) + ' 行';
+
+      var select = document.createElement('select');
+
+      Object.keys(THEME).filter(function(k){
+        return true;
+}).forEach(function(k){
+        var option = document.createElement('option');
+        option.value = k;
+        option.textContent = getColorName(k);
+
+        if((config.rowColors[rowIndex] || 'red') === k){
+          option.selected = true;
+        }
+
+        select.appendChild(option);
+      });
+
+      select.addEventListener('change', function(){
+        config.rowColors[rowIndex] = select.value;
+        syncEmitterQueuesFromConfigs();
+        updateAllPanels();
+      });
+
+      div.appendChild(label);
+      div.appendChild(select);
+      wrap.appendChild(div);
+    })(r);
+  }
+}
+
+function applyEmitterInputs(showToast){
+  if(showToast === undefined) showToast = true;
+
+  for(var i = 0; i < 3; i++){
+    var config = emitterConfigs[i];
+
+    var maxRowsInput = $('emitter-' + i + '-max');
+    var rowsInput = $('emitter-' + i + '-rows');
+    var ballsInput = $('emitter-' + i + '-balls');
+
+    var maxRows = clamp(parseInt((maxRowsInput || {}).value || 10, 10), 1, 30);
+
+    config.maxRows = maxRows;
+    config.rows = clamp(parseInt((rowsInput || {}).value || 1, 10), 1, maxRows);
+    config.ballsPerRow = clamp(parseInt((ballsInput || {}).value || 1, 10), 1, 20);
+
+    while(config.rowColors.length < config.rows){
+      config.rowColors.push(randomActiveColor());
+    }
+
+    config.rowColors = config.rowColors.slice(0, config.rows);
+  }
+
+  syncEmitterQueuesFromConfigs();
+  runtimeEmitters = emitterQueues.map(function(q){
+    return q.slice();
+  });
+
+  renderEmittersPanel();
+  updateAllPanels();
+
+  if(showToast){
+    toast('已应用产生区配置');
+  }
+}
+
+function updateEmitterPreviews(){
+  syncEmitterQueuesFromConfigs();
+
+  for(var i = 0; i < 3; i++){
+    var preview = $('emitter-preview-' + i);
+    if(!preview) continue;
+
+    preview.innerHTML = '';
+
+    var queue = mode === 'play' ? runtimeEmitters[i] : emitterQueues[i];
+
+    queue.slice(0,90).forEach(function(key,index){
+      var dot = document.createElement('span');
+      dot.className = 'ball';
+      dot.title = key;
+      dot.style.background = colorRegistry[key] ? getColorHex(key) : '#777';
+      dot.style.opacity = index < 42 ? '1' : '0.45';
+      preview.appendChild(dot);
+    });
+  }
+}
+
+function enterEditMode(){
+  mode = 'edit';
+  levelCleared = false;
+  pointerState.active = false;
+  cannon.aiming = false;
+  $('mode-name').innerText = '编辑';
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  updatePlayStatusUI();
+}
+
+function enterPlayMode(){
+  readPlayConfigFromUI();
+  readCannonQueueFromEditor();
+  mode = 'play';
+  levelCleared = false;
+  pointerState.active = false;
+  cannon.aiming = false;
+  cannon.angle = Math.PI / 2;
+  resetPlaySession();
+
+  $('mode-name').innerText = '试玩';
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  updatePlayStatusUI();
+  toast('试玩：炮口显示下一颗颜色，拖动瞄准后松手发射');
+}
+
+function resetPlay(){
+  if(mode !== 'play'){
+    enterPlayMode();
+    return;
+  }
+
+  readPlayConfigFromUI();
+  readCannonQueueFromEditor();
+  levelCleared = false;
+  pointerState.active = false;
+  cannon.aiming = false;
+  resetPlaySession();
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  updatePlayStatusUI();
+  toast('已重置试玩');
+}
+
+function fireCannonBall(){
+  if(!engine || !MatterApi || mode !== 'play' || levelCleared) return;
+
+  var activeCount = balls.filter(function(b){ return !b.isRemoving; }).length;
+  if(activeCount >= 60){
+    toast('场上球过多，请稍候');
+    return;
+  }
+
+  readCannonQueueFromEditor();
+  readPlayConfigFromUI();
+  var color = playSession.nextBallColor || pickColorForShot(playSession.shotIndex + 1);
+
+  playSession.shotIndex++;
+  playSession.ballsFired++;
+
+  var speed = getLaunchSpeed();
+  var vx = Math.cos(cannon.angle) * speed;
+  var vy = Math.sin(cannon.angle) * speed;
+
+  spawnPlayBall(cannon.x, cannon.y, color, vx, vy, {});
+  rollNextBallColor();
+  updatePlayStatusUI();
+}
+
+function spawnPlayBall(x, y, colorKey, vx, vy, opts){
+  if(!engine || !MatterApi) return null;
+
+  opts = opts || {};
+  var Bodies = MatterApi.Bodies;
+  var Body = MatterApi.Body;
+  var World = MatterApi.World;
+  var cfg = readPlayConfigFromUI();
+
+  var invincible = !!opts.invincible;
+  var hueOffset = invincible
+    ? (opts.invincibleHueOffset != null ? opts.invincibleHueOffset : Math.random() * 360)
+    : 0;
+  var ball = Bodies.circle(x, y, BALL_RADIUS, Object.assign({
+    restitution:cfg.speed.baseRestitution,
+    density:0.002,
+    render:{
+      fillStyle:invincible ? getInvincibleBallFill(hueOffset) : getColorHex(colorKey),
+      strokeStyle:invincible ? getInvincibleBallStroke(hueOffset) : undefined,
+      lineWidth:invincible ? 2 : 0
+    },
+    logicalKey:colorKey,
+    invincible:invincible,
+    invincibleHueOffset:hueOffset,
+    trail:invincible ? [] : null,
+    collisionCount:0,
+    label:'ball',
+    isRemoving:false,
+    pendingWallDeflect:false
+  }, getZeroFrictionMaterial()));
+
+  Body.setVelocity(ball, {x:vx, y:vy});
+  clampBallSpeed(ball);
+  if(invincible) updateInvincibleBallVisual(ball);
+  balls.push(ball);
+  World.add(engine.world, ball);
+  updatePlayStatusUI();
+  return ball;
+}
+
+function normalizeAngle(angle){
+  while(angle > Math.PI) angle -= Math.PI * 2;
+  while(angle < -Math.PI) angle += Math.PI * 2;
+  return angle;
+}
+
+function findSameColorTargetPoint(ball){
+  var points = [];
+  blocks.forEach(function(block){
+    if(block.isRemoving || !block.logicalKey) return;
+    if(block.logicalKey !== ball.logicalKey) return;
+    if(!isTargetCell(board[block.gridPos.r][block.gridPos.c])) return;
+    points.push(block.position);
+  });
+  if(!points.length) return null;
+  var sx = 0;
+  var sy = 0;
+  points.forEach(function(p){ sx += p.x; sy += p.y; });
+  return { x: sx / points.length, y: sy / points.length };
+}
+
+function applyWallDeflection(ball){
+  if(!ball || ball.isRemoving) return;
+
+  var cfg = readPlayConfigFromUI();
+  var guaranteed = playSession.ballsFired >= cfg.expectedBallCost;
+  var deflectDeg = guaranteed
+    ? (ball.invincible ? cfg.atThreshold.invincibleDeflectDeg : cfg.atThreshold.normalDeflectDeg)
+    : (ball.invincible ? cfg.belowThreshold.invincibleDeflectDeg : cfg.belowThreshold.normalDeflectDeg);
+
+  if(deflectDeg <= 0) return;
+
+  var target = findSameColorTargetPoint(ball);
+  if(!target) return;
+
+  var Body = MatterApi.Body;
+  var vx = ball.velocity.x;
+  var vy = ball.velocity.y;
+  var speed = Math.sqrt(vx * vx + vy * vy);
+  if(speed < 0.05) return;
+
+  var velAngle = Math.atan2(vy, vx);
+  var toTarget = Math.atan2(target.y - ball.position.y, target.x - ball.position.x);
+  var delta = normalizeAngle(toTarget - velAngle);
+  var deflectRad = deflectDeg * Math.PI / 180;
+  var newAngle = velAngle;
+
+  if(guaranteed){
+    if(delta > 0) newAngle = velAngle + Math.min(deflectRad, delta);
+    else newAngle = velAngle - Math.min(deflectRad, -delta);
+  }else{
+    if(delta > 0) newAngle = velAngle - Math.min(deflectRad, delta);
+    else newAngle = velAngle + Math.min(deflectRad, -delta);
+  }
+
+  Body.setVelocity(ball, {
+    x:Math.cos(newAngle) * speed,
+    y:Math.sin(newAngle) * speed
+  });
+  clampBallSpeed(ball);
+}
+
+function bumpBallSpeedOnHit(ball){
+  if(!ball || ball.isRemoving) return;
+
+  var cfg = readPlayConfigFromUI();
+  ball.collisionCount = (ball.collisionCount || 0) + 1;
+
+  var rest = cfg.speed.baseRestitution + ball.collisionCount * cfg.speed.restitutionGainPerHit;
+  ball.restitution = clamp(rest, 0.5, 1.05);
+
+  var Body = MatterApi.Body;
+  var vx = ball.velocity.x;
+  var vy = ball.velocity.y;
+  var mag = Math.sqrt(vx * vx + vy * vy) || 0.001;
+  var boost = 1 + cfg.speed.speedGainPerHit;
+  var newMag = clamp(mag * boost, cfg.speed.minSpeed, cfg.speed.maxSpeed);
+
+  Body.setVelocity(ball, {
+    x:vx / mag * newMag,
+    y:vy / mag * newMag
+  });
+}
+
+function clampBallSpeed(ball){
+  if(!ball || !MatterApi) return;
+  var cfg = readPlayConfigFromUI();
+  var Body = MatterApi.Body;
+  var vx = ball.velocity.x;
+  var vy = ball.velocity.y;
+  var mag = Math.sqrt(vx * vx + vy * vy);
+  if(mag < 0.001) return;
+
+  var newMag = clamp(mag, cfg.speed.minSpeed, cfg.speed.maxSpeed);
+  if(Math.abs(newMag - mag) < 0.001) return;
+
+  Body.setVelocity(ball, {
+    x:vx / mag * newMag,
+    y:vy / mag * newMag
+  });
+}
+
+function cloneBall(source){
+  if(!source || source.isRemoving) return;
+  var offset = (Math.random() - 0.5) * 12;
+  spawnPlayBall(
+    source.position.x + offset,
+    source.position.y,
+    source.logicalKey,
+    source.velocity.x,
+    source.velocity.y,
+    {
+      invincible: source.invincible,
+      invincibleHueOffset: source.invincibleHueOffset
+    }
+  );
+}
+
+function applyDoublePowerup(ball){
+  if(!ball || ball.isRemoving){
+    return;
+  }
+  cloneBall(ball);
+  toast('翻倍：该弹珠 +1');
+  updatePlayStatusUI();
+}
+
+function getInvincibleBallFill(ballOrOffset){
+  var offset = typeof ballOrOffset === 'object'
+    ? (ballOrOffset.invincibleHueOffset || 0)
+    : (ballOrOffset || 0);
+  var hue = (offset + Date.now() * 0.14) % 360;
+  return 'hsl(' + hue + ', 95%, 58%)';
+}
+
+function getInvincibleBallStroke(ballOrOffset){
+  var offset = typeof ballOrOffset === 'object'
+    ? (ballOrOffset.invincibleHueOffset || 0)
+    : (ballOrOffset || 0);
+  var hue = (offset + 60 + Date.now() * 0.14) % 360;
+  return 'hsl(' + hue + ', 100%, 78%)';
+}
+
+function updateInvincibleBallVisual(ball){
+  if(!ball || !ball.invincible || ball.isRemoving) return;
+  ball.render.fillStyle = getInvincibleBallFill(ball);
+  ball.render.strokeStyle = getInvincibleBallStroke(ball);
+  ball.render.lineWidth = 2;
+}
+
+function pushBallTrail(ball){
+  if(!ball || !ball.invincible || ball.isRemoving) return;
+  if(!ball.trail) ball.trail = [];
+
+  var last = ball.trail[ball.trail.length - 1];
+  if(last){
+    var dx = ball.position.x - last.x;
+    var dy = ball.position.y - last.y;
+    if(dx * dx + dy * dy < 12) return;
+  }
+
+  ball.trail.push({ x: ball.position.x, y: ball.position.y });
+  if(ball.trail.length > 24) ball.trail.shift();
+}
+
+function drawInvincibleBallEffects(ctx){
+  balls.forEach(function(ball){
+    if(ball.isRemoving || !ball.invincible) return;
+
+    var trail = ball.trail || [];
+    var baseHue = ball.invincibleHueOffset || 0;
+
+    trail.forEach(function(point, i){
+      var t = (i + 1) / Math.max(1, trail.length);
+      var radius = BALL_RADIUS * (0.3 + 0.65 * t);
+      var hue = (baseHue + i * 16 + Date.now() * 0.12) % 360;
+
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'hsla(' + hue + ', 100%, 62%, ' + (t * 0.4) + ')';
+      ctx.fill();
+    });
+
+    var glowHue = (baseHue + Date.now() * 0.14) % 360;
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, BALL_RADIUS + 4, 0, Math.PI * 2);
+    ctx.strokeStyle = 'hsla(' + glowHue + ', 100%, 72%, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, BALL_RADIUS + 1, 0, Math.PI * 2);
+    ctx.strokeStyle = 'hsla(' + ((glowHue + 120) % 360) + ', 100%, 85%, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+}
+
+function applyInvinciblePowerup(ball){
+  if(!ball || ball.isRemoving) return;
+  ball.invincible = true;
+  ball.invincibleHueOffset = Math.random() * 360;
+  ball.trail = [];
+  updateInvincibleBallVisual(ball);
+  toast('无敌弹珠！彩虹拖尾；遇尖刺仍会消失，遇坚硬会反弹');
+}
+
+function damagePowerupBlock(block){
+  if(!block || block.isRemoving) return false;
+
+  var c = block.gridPos.c;
+  var r = block.gridPos.r;
+  var cell = board[r][c];
+  if(!cell || !isPowerupType(cell.type)) return false;
+
+  cell.hp = Math.max(0, (cell.hp || 1) - 1);
+  block.hp = cell.hp;
+
+  if(cell.hp <= 0){
+    removeBlockOnly(block);
+    return true;
+  }
+  return false;
+}
+
+function handlePowerupHit(ball, block, pair){
+  var blockType = block.blockType;
+  var invincibleBall = !!ball.invincible;
+
+  if(blockType === 'powerup_spike'){
+    removeBallOnly(ball);
+    if(!invincibleBall){
+      damagePowerupBlock(block);
+    }
+    if(pair) pair.isActive = false;
+    return;
+  }
+
+  if(blockType === 'powerup_hard'){
+    if(!invincibleBall){
+      damagePowerupBlock(block);
+    }
+    return;
+  }
+
+  if(blockType === 'powerup_double'){
+    applyDoublePowerup(ball);
+    damagePowerupBlock(block);
+    return;
+  }
+
+  if(blockType === 'powerup_invincible'){
+    applyInvinciblePowerup(ball);
+    damagePowerupBlock(block);
+    if(pair) pair.isActive = false;
+    return;
+  }
+}
+
+function mainLoop(time){
+  if(!isLooping || !engine || !MatterApi) return;
+
+  var Engine = MatterApi.Engine;
+
+  var delta = time - lastTime;
+  lastTime = time;
+
+  Engine.update(engine, Math.min(delta || 16, 25));
+
+  if(mode === 'play'){
+    updateBalls();
+  }
+
+  requestAnimationFrame(mainLoop);
+}
+
+function updateBalls(){
+  if(!MatterApi || mode !== 'play') return;
+
+  balls.slice().forEach(function(ball){
+    if(ball.isRemoving) return;
+
+    if(ball.pendingWallDeflect){
+      applyWallDeflection(ball);
+      ball.pendingWallDeflect = false;
+    }
+
+    clampBallSpeed(ball);
+
+    if(ball.invincible){
+      updateInvincibleBallVisual(ball);
+      pushBallTrail(ball);
+    }
+
+    if(ball.position.y > CONF.H + BALL_RADIUS + 8 ||
+       ball.position.x < -40 ||
+       ball.position.x > CONF.W + 40){
+      removeBallOnly(ball);
+    }
+  });
+}
+
+function handleCollisionStart(event){
+  if(mode !== 'play' || !MatterApi) return;
+
+  event.pairs.forEach(function(pair){
+    var bodyA = pair.bodyA;
+    var bodyB = pair.bodyB;
+    var ball = bodyA.label === 'ball' ? bodyA : (bodyB.label === 'ball' ? bodyB : null);
+    var block = bodyA.label === 'block' ? bodyA : (bodyB.label === 'block' ? bodyB : null);
+    var wall = bodyA.label === 'wall' ? bodyA : (bodyB.label === 'wall' ? bodyB : null);
+
+    if(ball && wall && !ball.isRemoving){
+      ball.pendingWallDeflect = true;
+      bumpBallSpeedOnHit(ball);
+      return;
+    }
+
+    if(!ball || !block || ball.isRemoving || block.isRemoving) return;
+
+    bumpBallSpeedOnHit(ball);
+
+    if(isPowerupType(block.blockType)){
+      handlePowerupHit(ball, block, pair);
+      return;
+    }
+
+    if(ball.invincible){
+      removeBlockOnly(block);
+      pair.isActive = false;
+      return;
+    }
+
+    if(block.logicalKey === ball.logicalKey){
+      removeBlockOnly(block);
+      return;
+    }
+  });
+}
+
+function removeBlockOnly(block){
+  if(!MatterApi || !block || block.isRemoving) return;
+
+  var World = MatterApi.World;
+  block.isRemoving = true;
+
+  var c = block.gridPos.c;
+  var r = block.gridPos.r;
+
+  board[r][c] = null;
+  gridMap.delete(c + ',' + r);
+
+  World.remove(engine.world, block);
+  blocks = blocks.filter(function(x){ return x !== block; });
+
+  updatePerimeters();
+  updateAllPanels();
+  checkWinCondition();
+}
+
+function removeBallOnly(ball){
+  if(!MatterApi || !ball || ball.isRemoving) return;
+
+  var World = MatterApi.World;
+  ball.isRemoving = true;
+  ball.trail = null;
+  World.remove(engine.world, ball);
+  balls = balls.filter(function(x){ return x !== ball; });
+  updatePlayStatusUI();
+}
+
+function distanceToRect(x,y,bounds){
+  var dx = Math.max(bounds.min.x - x, 0, x - bounds.max.x);
+  var dy = Math.max(bounds.min.y - y, 0, y - bounds.max.y);
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function collectBlockStats(){
+  var stats = {total:0};
+
+  Object.keys(THEME).forEach(function(k){
+    stats[k] = 0;
+  });
+
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      var cell = board[r][c];
+
+      if(!cell) continue;
+
+      stats.total++;
+
+      if(isPowerupType(cell.type)){
+        stats[cell.type] = (stats[cell.type] || 0) + 1;
+        continue;
+      }
+
+      stats[getCellColorId(cell)] = (stats[getCellColorId(cell)] || 0) + 1;
+    }
+  }
+
+  return stats;
+}
+
+function collectBallStats(useRuntime){
+  syncEmitterQueuesFromConfigs();
+
+  var stats = {total:0};
+
+  Object.keys(THEME).forEach(function(k){
+    stats[k] = 0;
+  });
+
+  var source = useRuntime && mode === 'play' ? runtimeEmitters : emitterQueues;
+
+  source.forEach(function(queue){
+    queue.forEach(function(k){
+      stats[k] = (stats[k] || 0) + 1;
+      stats.total++;
+    });
+  });
+
+  return stats;
+}
+
+function updateAllPanels(){
+  var dot = $('selected-dot');
+  dot.style.background = getColorHex(selectedKey);
+
+  $('selected-name').innerText = getColorName(selectedKey);
+
+  renderStats();
+  updateEmitterPreviews();
+  validateLevel(false);
+  updatePlayStatusUI();
+}
+
+function addStat(parent,name,value,cls){
+  var item = document.createElement('div');
+  item.className = 'stat';
+  item.innerHTML =
+    '<span>' + name + '</span>' +
+    '<b class="' + (cls || '') + '">' + value + '</b>';
+
+  parent.appendChild(item);
+}
+
+function getColorKeys(){
+  return Object.keys(THEME);
+}
+
+function collectTargetColorStats(){
+  var blockStats = collectBlockStats();
+  var ballStats = collectBallStats(false);
+  return getColorKeys().map(function(k){
+    var blocksForColor = blockStats[k] || 0;
+    var ballsForColor = ballStats[k] || 0;
+    return {
+      key:k,
+      name:getColorName(k),
+      blocks:blocksForColor,
+      balls:ballsForColor,
+      ratio:blocksForColor ? ballsForColor / blocksForColor : (ballsForColor ? Infinity : 0)
+    };
+  }).filter(function(row){
+    return row.blocks > 0 || row.balls > 0;
+  });
+}
+
+function countExposedTargets(){
+  var count = 0;
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      if(board[r][c] && isCellExposed(board, r, c)) count++;
+    }
+  }
+  return count;
+}
+
+function isCellExposed(source,row,col){
+  return [[0,1],[0,-1],[1,0],[-1,0]].some(function(d){
+    var nextC = col + d[0];
+    var nextR = row + d[1];
+    if(nextR >= CONF.ROWS) return true;
+    if(nextC < 0 || nextC >= CONF.COLS || nextR < 0) return false;
+    return !source[nextR][nextC];
+  });
+}
+
+function calculateDifficulty(simReport){
+  var blockStats = collectBlockStats();
+  var ballStats = collectBallStats(false);
+  var colors = getColorKeys().filter(function(k){ return blockStats[k] > 0; });
+  var targetCount = blockStats.total;
+  var ballRatio = ballStats.total / Math.max(1, targetCount);
+  var exposedRatio = countExposedTargets() / Math.max(1, targetCount);
+  var topGroups = emitterQueues.map(function(queue){ return getTopSameColorCount(queue); });
+  var avgTopGroup = topGroups.reduce(function(a,b){ return a + b; },0) / Math.max(1, topGroups.length);
+
+  var score = 18;
+  score += Math.min(32, targetCount * 0.18);
+  score += Math.max(0, colors.length - 3) * 7;
+  score += Math.max(0, 1.35 - ballRatio) * 34;
+  score += Math.max(0, 0.55 - exposedRatio) * 28;
+  score += Math.max(0, 3 - avgTopGroup) * 5;
+  if(blockStats.black > 0) score += 8;
+  if(simReport && typeof simReport.clearRate === 'number'){
+    score += Math.max(0, 0.85 - simReport.clearRate) * 30;
+  }
+
+  score = clamp(Math.round(score), 1, 100);
+  var tag = 'Easy';
+  if(score >= 75) tag = 'Super Hard';
+  else if(score >= 58) tag = 'Hard';
+  else if(score >= 36) tag = 'Normal';
+
+  return {
+    score:score,
+    tag:tag,
+    targetCount:targetCount,
+    colorCount:colors.length,
+    ballCount:ballStats.total,
+    ballRatio:ballRatio,
+    exposedRatio:exposedRatio,
+    avgTopGroup:avgTopGroup
+  };
+}
+
+function renderDemandTable(){
+  var box = $('demand-table');
+  if(!box) return;
+
+  var rows = collectTargetColorStats();
+  box.innerHTML = '';
+
+  rows.forEach(function(row){
+    var cls = '';
+    var risk = '正常';
+    if(row.blocks > 0 && row.balls < row.blocks){
+      cls = 'bad';
+      risk = '可能不足';
+    }else if(row.blocks > 0 && row.ratio > 2){
+      cls = 'yellow';
+      risk = '球偏多';
+    }else if(row.blocks === 0 && row.balls > 0){
+      cls = 'yellow';
+      risk = '无目标';
+    }
+
+    var ratioText = row.blocks ? row.ratio.toFixed(2) : '-';
+    addStat(box, row.name + ' 块/球/比', row.blocks + ' / ' + row.balls + ' / ' + ratioText + ' ' + risk, cls);
+  });
+
+  if(!rows.length){
+    addStat(box, '颜色供需', '暂无目标或球', 'yellow');
+  }
+}
+
+function renderDifficultyReport(report){
+  var box = $('difficulty-report');
+  if(!box) return;
+
+  var data = calculateDifficulty(report);
+  box.innerHTML =
+    '<p>难度评分：<b>' + data.score + '</b> / 100，建议标签：<b>' + data.tag + '</b></p>' +
+    '<p>球块比：' + data.ballRatio.toFixed(2) + '，外露比例：' + Math.round(data.exposedRatio * 100) + '%，平均顶部同色组：' + data.avgTopGroup.toFixed(1) + '</p>';
+}
+
+function getTopSameColorCount(queue){
+  if(!queue || !queue.length) return 0;
+  var color = queue[0];
+  var count = 0;
+  while(count < queue.length && queue[count] === color){
+    count++;
+  }
+  return count;
+}
+function renderStats(){
+  var blockStats = collectBlockStats();
+  var ballStats = collectBallStats(true);
+
+  var blockBox = $('block-stats');
+  var ballBox = $('ball-stats');
+
+  blockBox.innerHTML = '';
+  ballBox.innerHTML = '';
+
+  addStat(blockBox,'总木块',blockStats.total);
+
+  Object.keys(THEME).forEach(function(k){
+    if(blockStats[k] > 0){
+      addStat(blockBox, getColorName(k), blockStats[k] || 0, '');
+    }
+  });
+
+  Object.keys(POWERUP_REGISTRY).forEach(function(type){
+    if(blockStats[type] > 0){
+      addStat(blockBox, getPowerupDef(type).label, blockStats[type], 'yellow');
+    }
+  });
+
+  addStat(ballBox,'总球数',ballStats.total);
+
+  Object.keys(THEME).forEach(function(k){
+    if(ballStats[k] > 0 || blockStats[k] > 0){
+      addStat(
+        ballBox,
+        getColorName(k),
+        ballStats[k] || 0,
+        blockStats[k] > 0 && ballStats[k] < blockStats[k] ? 'bad' : ''
+      );
+    }
+  });
+
+  renderDemandTable();
+  renderDifficultyReport();
+}
+
+function validateLevel(show){
+  var errors = [];
+  var warnings = [];
+
+  var blockStats = collectBlockStats();
+  var ballStats = collectBallStats(false);
+
+  var colors = Object.keys(THEME).filter(function(k){
+    return blockStats[k] > 0;
+  });
+
+  if(blockStats.total <= 0){
+    errors.push('棋盘没有任何木块。');
+  }
+
+  if(colors.length <= 0){
+    errors.push('棋盘没有任何可消除目标木块。');
+  }
+
+  colors.forEach(function(k){
+    if(activeKeys.indexOf(k) < 0){
+      warnings.push(getColorName(k) + '木块存在，但未勾选在颜色池中。');
+    }
+
+    if(ballStats[k] <= 0){
+      errors.push(getColorName(k) + '木块存在，但产生区没有对应颜色球。');
+    }else if(ballStats[k] < blockStats[k]){
+      warnings.push(getColorName(k) + '球数少于木块数，可能较难完成。');
+    }
+  });
+
+  if(blockStats.black > 0 && ballStats.black <= 0){
+    errors.push('存在黑色木块，但没有黑球。');
+  }
+
+  if(emitterQueues.every(function(q){
+    return q.length === 0;
+  })){
+    errors.push('三个弹珠产生区都为空。');
+  }
+
+  if(colors.length > 7){
+    warnings.push('本关颜色数量超过 7 种，可能过难。');
+  }
+var list = $('validation-list');
+  list.innerHTML = '';
+
+  errors.forEach(function(text){
+    var li = document.createElement('li');
+    li.className = 'bad';
+    li.innerText = text;
+    list.appendChild(li);
+  });
+
+  warnings.forEach(function(text){
+    var li = document.createElement('li');
+    li.className = 'yellow';
+    li.innerText = text;
+    list.appendChild(li);
+  });
+
+  if(!errors.length && !warnings.length){
+    var ok = document.createElement('li');
+    ok.innerText = '配置正常，未发现明显问题。';
+    list.appendChild(ok);
+  }
+
+  if(show){
+    if(errors.length){
+      toast('校验失败：' + errors.length + ' 个错误');
+    }else if(warnings.length){
+      toast('校验通过，但有 ' + warnings.length + ' 个警告');
+    }else{
+      toast('校验通过');
+    }
+  }
+
+  return {
+    errors:errors,
+    warnings:warnings
+  };
+}
+
+function makeSeededRandom(seed){
+  var s = Math.max(1, parseInt(seed || 1, 10));
+  return function(){
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function cloneBoardForSimulation(){
+  return board.map(function(row){
+    return row.map(function(cell){
+      return cell ? {
+        type:cell.type,
+        color:getCellColorId(cell),
+        hp:cell.hp || 1,
+        isTarget:true
+      } : null;
+    });
+  });
+}
+
+function countTargetsInBoard(source){
+  var count = 0;
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      if(source[r][c]) count++;
+    }
+  }
+  return count;
+}
+
+function findExposedCellsByColor(source,color){
+  var result = [];
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      var cell = source[r][c];
+      if(cell && getCellColorId(cell) === color && isCellExposed(source, r, c)){
+        result.push({r:r,c:c});
+      }
+    }
+  }
+  return result;
+}
+
+function simulateOneRun(seed){
+  var random = makeSeededRandom(seed);
+  var simBoard = cloneBoardForSimulation();
+  var queues = emitterQueues.map(function(q){ return q.slice(); });
+  var usedBalls = 0;
+  var usedTokens = 0;
+  var noHitGroups = 0;
+  var safety = 0;
+
+  while(countTargetsInBoard(simBoard) > 0 && queues.some(function(q){ return q.length; }) && safety < 1000){
+    safety++;
+    var candidates = queues.map(function(queue,index){
+      return {index:index, color:queue[0], count:getTopSameColorCount(queue)};
+    }).filter(function(item){
+      return item.count > 0;
+    });
+
+    candidates.sort(function(a,b){
+      var aTargets = findExposedCellsByColor(simBoard, a.color).length;
+      var bTargets = findExposedCellsByColor(simBoard, b.color).length;
+      if(bTargets !== aTargets) return bTargets - aTargets;
+      return b.count - a.count;
+    });
+
+    var chosen = candidates[0];
+    var queue = queues[chosen.index];
+    var releaseColor = queue[0];
+    var releaseCount = getTopSameColorCount(queue);
+    queue.splice(0, releaseCount);
+    usedBalls += releaseCount;
+    usedTokens++;
+
+    for(var i = 0; i < releaseCount; i++){
+      var targets = findExposedCellsByColor(simBoard, releaseColor);
+      if(!targets.length){
+        noHitGroups++;
+        continue;
+      }
+      var target = targets[Math.floor(random() * targets.length)];
+      simBoard[target.r][target.c] = null;
+    }
+  }
+
+  return {
+    success:countTargetsInBoard(simBoard) === 0,
+    ballUsed:usedBalls,
+    tokenCost:usedTokens,
+    remainingTargets:countTargetsInBoard(simBoard),
+    noHitGroups:noHitGroups,
+    safety:safety
+  };
+}
+
+function runBatchSimulation(showToast){
+  applyEmitterInputs(false);
+
+  var countInput = $('simulation-count');
+  var seedInput = $('simulation-seed');
+  var times = clamp(parseInt((countInput || {}).value || 100, 10), 10, 1000);
+  var seed = parseInt((seedInput || {}).value || 1, 10);
+  var results = [];
+
+  for(var i = 0; i < times; i++){
+    results.push(simulateOneRun(seed + i));
+  }
+
+  var cleared = results.filter(function(r){ return r.success; });
+  var avg = function(list,key){
+    if(!list.length) return 0;
+    return list.reduce(function(sum,row){ return sum + row[key]; },0) / list.length;
+  };
+
+  var report = {
+    levelId:$('level-id').value.trim(),
+    simulationCount:times,
+    clearRate:cleared.length / times,
+    avgTokenCost:avg(results,'tokenCost'),
+    avgBallUsed:avg(results,'ballUsed'),
+    avgRemainingTargets:avg(results,'remainingTargets'),
+    deadBallRate:avg(results,'noHitGroups') / Math.max(1, avg(results,'tokenCost')),
+    difficultyScore:0,
+    suggestedDifficulty:'Normal'
+  };
+
+  var difficulty = calculateDifficulty(report);
+  report.difficultyScore = difficulty.score;
+  report.suggestedDifficulty = difficulty.tag;
+
+  renderSimulationReport(report);
+  renderDifficultyReport(report);
+
+  if(showToast){
+    toast('模拟完成：完成率 ' + Math.round(report.clearRate * 100) + '%');
+  }
+
+  return report;
+}
+
+function renderSimulationReport(report){
+  var list = $('simulation-list');
+  if(!list) return;
+
+  list.innerHTML = '';
+  [
+    '模拟次数：' + report.simulationCount,
+    '完成率：' + Math.round(report.clearRate * 100) + '%',
+    '平均消耗球数：' + report.avgBallUsed.toFixed(1),
+    '平均消耗代币：' + report.avgTokenCost.toFixed(1),
+    '平均剩余目标：' + report.avgRemainingTargets.toFixed(1),
+    '无效释放率：' + Math.round(report.deadBallRate * 100) + '%',
+    '建议难度：' + report.suggestedDifficulty + '（' + report.difficultyScore + '）'
+  ].forEach(function(text){
+    var li = document.createElement('li');
+    li.textContent = text;
+    list.appendChild(li);
+  });
+}
+var LEVEL_LIBRARY_STORAGE_KEY = 'token_level_editor_level_library_v1';
+var LEVEL_DEFAULT_ID_STORAGE_KEY = 'token_level_editor_default_level_id_v1';
+
+function deepCloneLevel(obj){
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function getDefaultEmitterConfig(){
+  return {
+    rows: 4,
+    ballsPerRow: 3,
+    maxRows: 10,
+    rowColors: ['red','blue','green','black']
+  };
+}
+
+function getLevelLibrary(){
+  try{
+    var raw = localStorage.getItem(LEVEL_LIBRARY_STORAGE_KEY);
+    if(!raw) return [];
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  }catch(e){
+    return [];
+  }
+}
+
+function setLevelLibrary(list){
+  localStorage.setItem(LEVEL_LIBRARY_STORAGE_KEY, JSON.stringify(list));
+}
+
+function getDefaultLevelId(){
+  try{
+    return localStorage.getItem(LEVEL_DEFAULT_ID_STORAGE_KEY) || null;
+  }catch(e){
+    return null;
+  }
+}
+
+function setDefaultLevelId(entryId){
+  if(entryId){
+    localStorage.setItem(LEVEL_DEFAULT_ID_STORAGE_KEY, entryId);
+  }else{
+    localStorage.removeItem(LEVEL_DEFAULT_ID_STORAGE_KEY);
+  }
+}
+
+function getDefaultLevelEntry(){
+  var id = getDefaultLevelId();
+  if(!id) return null;
+  return getLevelLibrary().find(function(item){ return item.id === id; }) || null;
+}
+
+function setDefaultLevelInLibrary(entryId){
+  var library = getLevelLibrary();
+  var entry = library.find(function(item){ return item.id === entryId; });
+  if(!entry){
+    toast('未找到该存档');
+    return;
+  }
+
+  if(getDefaultLevelId() === entryId){
+    setDefaultLevelId(null);
+    renderLevelLibrary();
+    toast('已取消默认关卡');
+    return;
+  }
+
+  setDefaultLevelId(entryId);
+  renderLevelLibrary();
+  toast('已设为默认关卡：' + entry.name);
+}
+
+function loadDefaultLevelIfExists(showToast){
+  var entry = getDefaultLevelEntry();
+  if(!entry){
+    if(getDefaultLevelId()){
+      setDefaultLevelId(null);
+    }
+    return false;
+  }
+
+  applyLevelData(entry.data, { displayName: entry.name });
+  if(showToast !== false){
+    toast('已加载默认关卡：' + entry.name);
+  }
+  return true;
+}
+
+var SHARE_URL_MAX_LENGTH = 12000;
+var PUBLIC_BASE_URL_KEY = 'token_level_editor_public_base_url_v1';
+
+function isLocalEditorHost(hostname){
+  hostname = hostname || window.location.hostname;
+  if(hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '0.0.0.0' || hostname === '[::1]'){
+    return true;
+  }
+  if(/^10\./.test(hostname)) return true;
+  if(/^192\.168\./.test(hostname)) return true;
+  if(/^172\.(1[6-9]|2\d|3[01])\./.test(hostname)) return true;
+  return false;
+}
+
+function normalizePublicBaseUrl(raw){
+  if(!raw) return null;
+  raw = String(raw).trim();
+  if(!raw) return null;
+  try{
+    if(!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+    var u = new URL(raw);
+    if(u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    var path = u.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '');
+    return u.origin + path;
+  }catch(e){
+    return null;
+  }
+}
+
+function getStoredPublicBaseUrl(){
+  return normalizePublicBaseUrl(localStorage.getItem(PUBLIC_BASE_URL_KEY));
+}
+
+function setStoredPublicBaseUrl(raw){
+  var normalized = normalizePublicBaseUrl(raw);
+  if(!normalized){
+    localStorage.removeItem(PUBLIC_BASE_URL_KEY);
+    return null;
+  }
+  localStorage.setItem(PUBLIC_BASE_URL_KEY, normalized);
+  return normalized;
+}
+
+function inferCurrentEditorBaseUrl(){
+  var path = window.location.pathname.replace(/\/index\.html$/i, '');
+  var dir = path.replace(/\/[^/]*$/, '');
+  return window.location.origin + (dir || '');
+}
+
+function rememberPublicBaseFromCurrentPage(){
+  if(isLocalEditorHost()) return;
+  if(!getStoredPublicBaseUrl()){
+    setStoredPublicBaseUrl(inferCurrentEditorBaseUrl());
+  }
+}
+
+function resolveEditorPageUrl(){
+  var stored = getStoredPublicBaseUrl();
+  if(stored) return stored + '/';
+  if(!isLocalEditorHost()){
+    return window.location.href.split('?')[0].split('#')[0];
+  }
+  throw new Error('当前为本机地址，他人无法打开。请先部署到公网，并在「公网分享」填写地址');
+}
+
+function updatePublicHostUI(){
+  var status = $('public-host-status');
+  var input = $('public-base-url');
+  var card = $('public-host-card');
+  var stored = getStoredPublicBaseUrl();
+  var local = isLocalEditorHost();
+
+  if(input && stored && !input.value.trim()){
+    input.value = stored;
+  }
+  if(status){
+    if(local && !stored){
+      status.innerHTML = '你正在用 <b>本机地址</b>，发出去的链接别人打不开。请打开文件夹里的 <code>DEPLOY.md</code> 部署到 GitHub Pages，再把 https 地址填到下面。';
+    }else if(local && stored){
+      status.innerHTML = '已设置公网基址：<b>' + stored + '</b>。请确认该地址在浏览器中能打开编辑器。';
+    }else{
+      status.innerHTML = '当前为公网访问，可直接把链接发给他人。' + (stored ? ' 基址：<b>' + stored + '</b>' : '');
+    }
+  }
+  if(card){
+    card.classList.toggle('host-warn', local && !stored);
+  }
+}
+
+function savePublicBaseUrlFromUI(){
+  var raw = ($('public-base-url') || {}).value;
+  var normalized = setStoredPublicBaseUrl(raw);
+  if(!normalized){
+    toast('请填写有效 URL，例如 https://用户名.github.io/level-editor');
+    updatePublicHostUI();
+    return;
+  }
+  toast('已保存公网地址');
+  updatePublicHostUI();
+}
+
+function copyEditorPublicLink(){
+  try{
+    var url = resolveEditorPageUrl();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(url).then(function(){
+        toast('编辑器链接已复制');
+      });
+    }
+    prompt('复制此编辑器链接', url);
+    toast('请手动复制编辑器链接');
+    return Promise.resolve();
+  }catch(err){
+    toast(err.message || '无法生成公网链接');
+    return Promise.reject(err);
+  }
+}
+
+function utf8ToBase64Url(str){
+  var bytes = new TextEncoder().encode(str);
+  var bin = '';
+  for(var i = 0; i < bytes.length; i++){
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToUtf8(encoded){
+  var norm = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
+  while(norm.length % 4){
+    norm += '=';
+  }
+  var bin = atob(norm);
+  var bytes = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++){
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeLevelForShare(data){
+  return utf8ToBase64Url(JSON.stringify(data));
+}
+
+function decodeLevelFromShare(encoded){
+  return normalizeLevelData(JSON.parse(base64UrlToUtf8(encoded)));
+}
+
+function getShareParamFromURL(){
+  try{
+    var params = new URLSearchParams(window.location.search);
+    var share = params.get('share') || params.get('level');
+    if(share) return share;
+
+    var hash = window.location.hash || '';
+    if(hash.indexOf('share=') === 1){
+      return decodeURIComponent(hash.slice(6).split('&')[0]);
+    }
+    if(hash.indexOf('level=') === 1){
+      return decodeURIComponent(hash.slice(6).split('&')[0]);
+    }
+  }catch(e){}
+  return null;
+}
+
+function buildShareUrl(data){
+  var encoded = encodeLevelForShare(data);
+  if(encoded.length > SHARE_URL_MAX_LENGTH){
+    throw new Error('关卡数据过大，请导出 JSON 文件分享');
+  }
+  var url = new URL(resolveEditorPageUrl());
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('share', encoded);
+  return url.toString();
+}
+
+function loadLevelFromShareURL(showToast){
+  var encoded = getShareParamFromURL();
+  if(!encoded) return false;
+
+  try{
+    var data = decodeLevelFromShare(encoded);
+    applyLevelData(data, {
+      displayName: data.levelId || '分享关卡'
+    });
+    if(showToast !== false){
+      toast('已从分享链接加载关卡');
+    }
+    return true;
+  }catch(err){
+    if(showToast !== false){
+      toast('分享链接无效或已损坏');
+    }
+    return false;
+  }
+}
+
+function sanitizeLevelFileName(name){
+  return String(name || 'level').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 80) || 'level';
+}
+
+function downloadLevelJsonFile(data, fileName){
+  var json = JSON.stringify(data, null, 2);
+  var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  var safeName = sanitizeLevelFileName(fileName || (data && data.levelId) || 'level');
+  a.href = url;
+  a.download = safeName + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return safeName + '.json';
+}
+
+function downloadCurrentLevelJson(){
+  readCannonQueueFromEditor();
+  readPlayConfigFromUI();
+  readPowerupHpConfigFromUI();
+  var data = makeExportData();
+  var label = ($('level-save-name') || {}).value.trim() || data.levelId;
+  var file = downloadLevelJsonFile(data, label);
+  $('json-output').value = JSON.stringify(data, null, 2);
+  toast('已下载：' + file);
+}
+
+function downloadLevelJsonFromLibrary(entryId){
+  var entry = getLevelLibrary().find(function(item){ return item.id === entryId; });
+  if(!entry){
+    toast('未找到该存档');
+    return;
+  }
+  var file = downloadLevelJsonFile(entry.data, entry.name || entry.data.levelId);
+  toast('已下载：' + file);
+}
+
+function copyShareLinkForLevelData(data, label){
+  try{
+    var url = buildShareUrl(data);
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(url).then(function(){
+        toast('分享链接已复制' + (label ? '：' + label : ''));
+      });
+    }
+    prompt('复制此分享链接', url);
+    toast('请手动复制分享链接');
+    return Promise.resolve();
+  }catch(err){
+    var msg = err.message || '';
+    if(msg.indexOf('过大') >= 0 || msg.indexOf('JSON') >= 0){
+      var file = downloadLevelJsonFile(data, label || (data && data.levelId));
+      toast('链接过长，已下载 ' + file + '，请发给对方用「导入 JSON」');
+      return Promise.resolve();
+    }
+    toast(msg || '生成分享链接失败');
+    return Promise.reject(err);
+  }
+}
+
+function copyShareLinkForCurrentLevel(){
+  readCannonQueueFromEditor();
+  readPlayConfigFromUI();
+  readPowerupHpConfigFromUI();
+  var data = makeExportData();
+  var label = ($('level-save-name') || {}).value.trim() || data.levelId;
+  return copyShareLinkForLevelData(data, label);
+}
+
+function copyShareLinkForLibraryEntry(entryId){
+  var entry = getLevelLibrary().find(function(item){ return item.id === entryId; });
+  if(!entry){
+    toast('未找到该存档');
+    return Promise.resolve();
+  }
+  return copyShareLinkForLevelData(entry.data, entry.name);
+}
+
+function normalizeLevelData(raw){
+  if(!raw) throw new Error('数据为空');
+  if(raw.data && raw.data.board) return raw.data;
+  if(raw.board && raw.blocks) return raw;
+  throw new Error('不是有效的关卡 JSON');
+}
+
+function formatLevelTime(iso){
+  if(!iso) return '-';
+  try{
+    var d = new Date(iso);
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0') + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' +
+      String(d.getMinutes()).padStart(2, '0');
+  }catch(e){
+    return iso;
+  }
+}
+
+function boardFromBlocks(blockList, cols, rows){
+  var grid = [];
+  var r;
+  var c;
+
+  for(r = 0; r < rows; r++){
+    grid[r] = [];
+    for(c = 0; c < cols; c++){
+      grid[r][c] = null;
+    }
+  }
+
+  (blockList || []).forEach(function(block){
+    if(block.x < 0 || block.y < 0 || block.x >= cols || block.y >= rows) return;
+
+    var type = block.blockType || 'normal';
+    var colorId = block.colorId || block.color || null;
+    var cell = {
+      type: type,
+      hp: block.hp || 1,
+      isTarget: block.isTarget !== false
+    };
+
+    if(type === 'normal' && colorId){
+      cell.color = colorId;
+      cell.colorId = colorId;
+      cell.colorHex = block.colorHex || getColorHex(colorId);
+      cell.isTarget = true;
+    }else if(isPowerupType(type)){
+      cell.isTarget = false;
+      cell.maxHp = block.maxHp || cell.hp;
+    }
+
+    grid[block.y][block.x] = cell;
+  });
+
+  return grid;
+}
+
+function applyPlayConfigFromData(physics){
+  if(!physics) return;
+
+  if(typeof physics.expectedBallCost === 'number'){
+    playConfig.expectedBallCost = physics.expectedBallCost;
+  }
+  if(physics.belowThreshold){
+    playConfig.belowThreshold = Object.assign({}, playConfig.belowThreshold, physics.belowThreshold);
+  }
+  if(physics.atThreshold){
+    playConfig.atThreshold = Object.assign({}, playConfig.atThreshold, physics.atThreshold);
+  }
+  if(physics.speed){
+    playConfig.speed = Object.assign({}, playConfig.speed, physics.speed);
+  }
+  if(physics.cannonQueue && physics.cannonQueue.length){
+    playConfig.cannonQueue = deepCloneLevel(physics.cannonQueue);
+  }
+}
+
+function applyLevelData(data, options){
+  options = options || {};
+  data = normalizeLevelData(data);
+
+  CONF.COLS = clamp(parseInt(data.board.width || 20, 10), 8, 40);
+  CONF.ROWS = clamp(parseInt(data.board.height || 20, 10), 8, 40);
+
+  if($('cols')) $('cols').value = CONF.COLS;
+  if($('rows')) $('rows').value = CONF.ROWS;
+  if($('level-id')) $('level-id').value = data.levelId || '';
+  if($('difficulty')) $('difficulty').value = data.difficultyTag || 'normal';
+  if($('level-save-name')) $('level-save-name').value = options.displayName || data.levelId || '';
+
+  if(data.colorPool && data.colorPool.length){
+    activeKeys = data.colorPool.slice();
+  }
+  mergePaletteIntoRegistry(data.palette);
+
+  board = boardFromBlocks(data.blocks, CONF.COLS, CONF.ROWS);
+
+  if(data.emitters && data.emitters.length){
+    emitterConfigs = data.emitters.slice(0, 3).map(function(emitter){
+      return {
+        rows: emitter.rows || 1,
+        ballsPerRow: emitter.ballsPerRow || 1,
+        maxRows: emitter.maxRows || 10,
+        rowColors: (emitter.rowColors || []).slice()
+      };
+    });
+  }
+  while(emitterConfigs.length < 3){
+    emitterConfigs.push(getDefaultEmitterConfig());
+  }
+
+  applyPlayConfigFromData(data.physics);
+  if(data.powerupHpConfig){
+    Object.keys(data.powerupHpConfig).forEach(function(key){
+      powerupHpConfig[key] = data.powerupHpConfig[key];
+    });
+  }
+
+  if(data.imageImportConfig){
+    imageImportState.lastAppliedConfig = data.imageImportConfig;
+  }
+
+  mode = 'edit';
+  levelCleared = false;
+  pointerState.active = false;
+  resetPlaySession();
+
+  selectedKey = activeKeys[0] || 'red';
+  renderColorPool();
+  syncPlayConfigToUI();
+  renderCannonQueueEditor();
+  renderPowerupHpConfig();
+  renderEmittersPanel();
+  syncEmitterQueuesFromConfigs();
+  rebuildWorldFromBoard();
+  updateAllPanels();
+
+  if($('json-output')){
+    $('json-output').value = JSON.stringify(data, null, 2);
+  }
+}
+
+function mergePaletteIntoRegistry(palette){
+  if(!palette || !palette.length) return;
+  palette.forEach(function(color){
+    var id = color.id;
+    if(!id) return;
+    if(!colorRegistry[id]){
+      colorRegistry[id] = {
+        id: id,
+        name: color.name || id,
+        hex: color.hex || '#9ea4ad',
+        builtIn: !!color.builtIn,
+        source: color.source || 'import'
+      };
+    }
+    if(activeKeys.indexOf(id) < 0 && (color.builtIn || color.source === 'import')){
+      activeKeys.push(id);
+    }
+  });
+}
+
+function saveCurrentLevelToLibrary(){
+  readCannonQueueFromEditor();
+  readPlayConfigFromUI();
+  readPowerupHpConfigFromUI();
+
+  var data = makeExportData();
+  var saveName = ($('level-save-name') || {}).value.trim() || data.levelId || '未命名关卡';
+  var library = getLevelLibrary();
+  var existing = library.find(function(item){
+    return item.name === saveName && item.levelId === data.levelId;
+  });
+
+  var entry = {
+    id: existing ? existing.id : ('lvl_' + Date.now()),
+    name: saveName,
+    levelId: data.levelId,
+    savedAt: existing ? existing.savedAt : new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    data: deepCloneLevel(data)
+  };
+
+  if(existing){
+    library[library.indexOf(existing)] = entry;
+  }else{
+    library.unshift(entry);
+  }
+
+  setLevelLibrary(library);
+  renderLevelLibrary();
+  toast('已保存关卡：' + saveName);
+  return entry;
+}
+
+function loadLevelFromLibrary(entryId){
+  var library = getLevelLibrary();
+  var entry = library.find(function(item){ return item.id === entryId; });
+  if(!entry){
+    toast('未找到该存档');
+    return;
+  }
+  applyLevelData(entry.data, { displayName: entry.name });
+  toast('已加载：' + entry.name);
+}
+
+function duplicateLevelInLibrary(entryId){
+  var library = getLevelLibrary();
+  var entry = library.find(function(item){ return item.id === entryId; });
+  if(!entry){
+    toast('未找到该存档');
+    return;
+  }
+
+  var copyData = deepCloneLevel(entry.data);
+  copyData.levelId = (copyData.levelId || 'level') + '_copy_' + Date.now().toString().slice(-4);
+
+  var newEntry = {
+    id: 'lvl_' + Date.now(),
+    name: entry.name + ' (副本)',
+    levelId: copyData.levelId,
+    savedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    data: copyData
+  };
+
+  library.unshift(newEntry);
+  setLevelLibrary(library);
+  renderLevelLibrary();
+  applyLevelData(copyData, { displayName: newEntry.name });
+  toast('已复制并加载：' + newEntry.name);
+}
+
+function deleteLevelFromLibrary(entryId){
+  if(getDefaultLevelId() === entryId){
+    setDefaultLevelId(null);
+  }
+
+  var library = getLevelLibrary().filter(function(item){
+    return item.id !== entryId;
+  });
+  setLevelLibrary(library);
+  renderLevelLibrary();
+  toast('已删除存档');
+}
+
+function renderLevelLibrary(){
+  var box = $('level-library-list');
+  if(!box) return;
+
+  var library = getLevelLibrary();
+  box.innerHTML = '';
+
+  if(!library.length){
+    var empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = '暂无保存的关卡，编辑后点击「保存关卡」。';
+    box.appendChild(empty);
+    return;
+  }
+
+  library.forEach(function(entry){
+    var isDefault = entry.id === getDefaultLevelId();
+    var item = document.createElement('div');
+    item.className = 'level-library-item' + (isDefault ? ' is-default' : '');
+    item.innerHTML =
+      '<b>' + entry.name + (isDefault ? '<span class="default-badge">默认</span>' : '') + '</b>' +
+      '<div class="meta">ID：' + entry.levelId + '<br>更新：' + formatLevelTime(entry.updatedAt) + '</div>' +
+      '<div class="level-library-actions">' +
+        '<button class="main" data-action="load-level" data-level-id="' + entry.id + '">加载</button>' +
+        '<button data-action="duplicate-level" data-level-id="' + entry.id + '">复制</button>' +
+        '<button class="' + (isDefault ? 'warn' : '') + '" data-action="set-default-level" data-level-id="' + entry.id + '">' +
+          (isDefault ? '取消默认' : '设为默认') +
+        '</button>' +
+        '<button data-action="share-level" data-level-id="' + entry.id + '">分享</button>' +
+        '<button data-action="delete-level" data-level-id="' + entry.id + '">删除</button>' +
+      '</div>';
+
+    box.appendChild(item);
+  });
+}
+
+function importLevelFromJSON(raw, addToLibrary){
+  var data = normalizeLevelData(raw);
+  if(addToLibrary){
+    var library = getLevelLibrary();
+    var entry = {
+      id: 'lvl_' + Date.now(),
+      name: raw.name || data.levelId || '导入关卡',
+      levelId: data.levelId || ('import_' + Date.now()),
+      savedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      data: deepCloneLevel(data)
+    };
+    library.unshift(entry);
+    setLevelLibrary(library);
+    renderLevelLibrary();
+    applyLevelData(data, { displayName: entry.name });
+  }else{
+    applyLevelData(data);
+  }
+  return data;
+}
+
+function bindLevelLibraryEvents(){
+  var fileInput = $('level-import-file');
+  if(!fileInput || fileInput.dataset.bound) return;
+  fileInput.dataset.bound = '1';
+
+  fileInput.addEventListener('change', function(){
+    var file = fileInput.files && fileInput.files[0];
+    if(!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function(evt){
+      try{
+        var json = JSON.parse(evt.target.result);
+        importLevelFromJSON(json, true);
+        toast('已从文件导入并加入关卡库');
+      }catch(err){
+        toast('导入失败：' + err.message);
+      }
+      fileInput.value = '';
+    };
+    reader.onerror = function(){
+      toast('文件读取失败');
+    };
+    reader.readAsText(file);
+  });
+}
+
+function triggerLevelImportFile(){
+  var fileInput = $('level-import-file');
+  if(fileInput) fileInput.click();
+}
+
+function makeExportData(){
+  applyEmitterInputs(false);
+
+  var blockArray = [];
+
+  for(var r = 0; r < CONF.ROWS; r++){
+    for(var c = 0; c < CONF.COLS; c++){
+      var cell = board[r][c];
+
+      if(cell){
+        blockArray.push({
+          x:c,
+          y:r,
+          blockType:cell.type,
+          colorId:getCellColorId(cell),
+          colorHex:getColorHex(getCellColorId(cell)),
+          color:getCellColorId(cell),
+          hp:cell.hp,
+          maxHp:cell.maxHp,
+          isTarget:isPowerupType(cell.type) ? false : (cell.isTarget !== false)
+        });
+      }
+    }
+  }
+
+  return {
+    levelId:$('level-id').value.trim(),
+    difficultyTag:$("difficulty").value,
+    board:{
+      width:CONF.COLS,
+      height:CONF.ROWS,
+      renderWidth:CONF.W,
+      renderHeight:CONF.H
+    },
+    colorPool:activeKeys.slice(),
+    palette:getPaletteExport(),
+    emitters:emitterConfigs.map(function(config,index){
+      return {
+        id:index + 1,
+        position:['left','center','right'][index],
+        releaseRule:'top_same_color',
+        rows:config.rows,
+        ballsPerRow:config.ballsPerRow,
+        maxRows:config.maxRows,
+        rowColors:config.rowColors.slice(),
+        queue:buildEmitterQueue(config)
+      };
+    }),
+    blocks:blockArray,
+    physics:Object.assign({
+      playMode:'cannon_drag',
+      cannon:{x:cannon.x, y:cannon.y}
+    }, readPlayConfigFromUI()),
+    playSession:{
+      ballsFired:playSession.ballsFired,
+      shotIndex:playSession.shotIndex
+    },
+    winCondition:{
+      type:'clear_all_colored_blocks'
+    },
+    validation:validateLevel(false),
+    difficultyEstimate:calculateDifficulty(),
+    imageImportConfig:imageImportState.lastAppliedConfig || {enabled:false},
+    powerupHpConfig:readPowerupHpConfigFromUI(),
+    powerupRegistry:Object.keys(POWERUP_REGISTRY).map(function(k){
+      return Object.assign({id:k}, POWERUP_REGISTRY[k]);
+    }),
+    editorVersion:'mvp_0.11_level_library'
+  };
+}
+
+function exportJSON(){
+  var data = makeExportData();
+  $('json-output').value = JSON.stringify(data,null,2);
+  toast('已导出 JSON');
+}
+
+function copyJSON(){
+  var text = $('json-output').value;
+
+  if(!text){
+    toast('请先导出 JSON');
+    return;
+  }
+
+  navigator.clipboard.writeText(text).then(function(){
+    toast('JSON 已复制');
+  }).catch(function(){
+    toast('浏览器禁止复制，请手动复制');
+  });
+}
+
+function runSelfTests(showToast){
+  var tests = [];
+
+  function test(name,fn){
+    try{
+      fn();
+      tests.push({name:name,ok:true});
+    }catch(e){
+      tests.push({name:name,ok:false,error:e.message});
+    }
+  }
+
+  function assert(condition,message){
+    if(!condition){
+      throw new Error(message || 'assert failed');
+    }
+  }
+
+  test('THEME 只存在于闭包内，不污染 window', function(){
+    assert(window.THEME === undefined, 'window.THEME should be undefined');
+  });
+
+  test('buildEmitterQueue 按行数与每行球数生成队列', function(){
+    var queue = buildEmitterQueue({
+      rows:2,
+      ballsPerRow:3,
+      maxRows:10,
+      rowColors:['red','blue']
+    });
+
+    assert(
+      queue.join(',') === 'red,red,red,blue,blue,blue',
+      'queue mismatch: ' + queue.join(',')
+    );
+  });
+
+  test('buildEmitterQueue 不超过 maxRows', function(){
+    var queue = buildEmitterQueue({
+      rows:5,
+      ballsPerRow:1,
+      maxRows:2,
+      rowColors:['red','blue','green','yellow','black']
+    });
+
+    assert(queue.length === 2, 'queue length should be 2');
+  });
+
+  test('distanceToRect 对矩形内部点返回 0', function(){
+    var distance = distanceToRect(5,5,{
+      min:{x:0,y:0},
+      max:{x:10,y:10}
+    });
+
+    assert(distance === 0, 'distance should be 0');
+  });
+
+  test('通关判定只统计 normal 色块', function(){
+    assert(isTargetCell({type:'powerup_double'}) === false, 'powerup is not target');
+    assert(isTargetCell({type:'normal', colorId:'red'}) === true, 'normal is target');
+  });
+
+  test('保底按已发射弹珠数判定', function(){
+    if($('play-expected-balls')) $('play-expected-balls').value = '3';
+    playSession.ballsFired = 2;
+    assert(isGuaranteeActive() === false, 'below threshold');
+    playSession.ballsFired = 3;
+    assert(isGuaranteeActive() === true, 'at threshold');
+  });
+
+  test('棋盘默认 20x20，并支持导图调整尺寸', function(){
+    assert(CONF.COLS === 20 && CONF.ROWS === 20, 'default board should be 20x20');
+    assert(clamp(40,8,40) === 40, 'image target range should support 40');
+  });
+
+  test('导出 JSON 包含三个产生区', function(){
+    var data = makeExportData();
+
+    assert(data.emitters.length === 3, 'emitters length should be 3');
+    assert(data.editorVersion === 'mvp_0.11_level_library', 'version mismatch');
+
+  test('道具支持多生命', function(){
+    var cell = {type:'powerup_hard', hp:2, maxHp:2, isTarget:false};
+    assert(getPowerupLabelText(cell).indexOf('2') >= 0, 'label shows hp');
+    cell.hp = 1;
+    assert(getPowerupLabelText(cell).indexOf('坚硬') >= 0, 'label shows name');
+  });
+
+  test('无敌弹珠与尖刺/坚硬交互标记', function(){
+    assert(POWERUP_REGISTRY.powerup_spike && POWERUP_REGISTRY.powerup_hard, 'registry has spike and hard');
+  });
+
+  test('分享链接编码可往返', function(){
+    var sample = { levelId:'share_test', board:{ width:4, height:4 }, blocks:[
+      {x:1,y:1,blockType:'normal',colorId:'red',hp:1,isTarget:true}
+    ]};
+    var encoded = encodeLevelForShare(sample);
+    var restored = decodeLevelFromShare(encoded);
+    assert(restored.levelId === 'share_test', 'share roundtrip');
+    assert(restored.blocks.length === 1, 'blocks preserved');
+  });
+
+  test('关卡棋盘可从 blocks 还原', function(){
+    var grid = boardFromBlocks([
+      {x:1, y:1, blockType:'normal', colorId:'red', hp:1, isTarget:true},
+      {x:0, y:0, blockType:'powerup_double', hp:2, maxHp:2, isTarget:false}
+    ], 4, 4);
+    assert(grid[1][1] && grid[1][1].colorId === 'red', 'normal block');
+    assert(grid[0][0] && grid[0][0].type === 'powerup_double' && grid[0][0].hp === 2, 'powerup block');
+  });
+  });
+
+  var list = $('test-list');
+  list.innerHTML = '';
+
+  tests.forEach(function(result){
+    var li = document.createElement('li');
+    li.className = result.ok ? 'test-pass' : 'test-fail';
+    li.textContent =
+      (result.ok ? '通过：' : '失败：') +
+      result.name +
+      (result.error ? ' - ' + result.error : '');
+
+    list.appendChild(li);
+  });
+
+  if(showToast){
+    var allPass = tests.every(function(t){
+      return t.ok;
+    });
+
+    toast(allPass ? '自测全部通过' : '自测存在失败');
+  }
+
+  return tests;
+}
+
+function handleAction(action,element){
+  if(action === 'resize-board'){
+    resizeBoardFromInput();
+  }else if(action === 'clear-board'){
+    clearBoard();
+  }else if(action === 'random-board'){
+    generateRandomBoard();
+  }else if(action === 'simple-shape'){
+    generateSimpleShape(true);
+  }else if(action === 'edit-mode'){
+    enterEditMode();
+  }else if(action === 'play-mode'){
+    enterPlayMode();
+  }else if(action === 'reset-play'){
+    resetPlay();
+  }else if(action === 'release-emitter'){
+    if(mode !== 'play') enterPlayMode();
+    toast('试玩已改为顶部炮台：拖动瞄准后松手发射');
+  }else if(action === 'validate'){
+    validateLevel(true);
+  }else if(action === 'save-level'){
+    saveCurrentLevelToLibrary();
+  }else if(action === 'import-level-file'){
+    triggerLevelImportFile();
+  }else if(action === 'load-level'){
+    loadLevelFromLibrary(element.dataset.levelId);
+  }else if(action === 'duplicate-level'){
+    duplicateLevelInLibrary(element.dataset.levelId);
+  }else if(action === 'set-default-level'){
+    setDefaultLevelInLibrary(element.dataset.levelId);
+  }else if(action === 'copy-share-link'){
+    copyShareLinkForCurrentLevel();
+  }else if(action === 'save-public-base-url'){
+    savePublicBaseUrlFromUI();
+  }else if(action === 'copy-editor-link'){
+    copyEditorPublicLink();
+  }else if(action === 'download-level-json'){
+    downloadCurrentLevelJson();
+  }else if(action === 'share-level'){
+    copyShareLinkForLibraryEntry(element.dataset.levelId);
+  }else if(action === 'delete-level'){
+    if(confirm('确定删除该存档？')){
+      deleteLevelFromLibrary(element.dataset.levelId);
+    }
+  }else if(action === 'export-json'){
+    exportJSON();
+  }else if(action === 'copy-json'){
+    copyJSON();
+  }else if(action === 'apply-emitters'){
+    applyEmitterInputs(true);
+  }else if(action === 'add-cannon-segment'){
+    readCannonQueueFromEditor();
+    var lastSeg = playConfig.cannonQueue[playConfig.cannonQueue.length - 1];
+    var nextFrom = lastSeg ? lastSeg.shotTo + 1 : 1;
+    playConfig.cannonQueue.push({
+      shotFrom: nextFrom,
+      shotTo: nextFrom + 9,
+      weights: activeKeys.map(function(k){ return { colorId: k, weight: 1 }; })
+    });
+    renderCannonQueueEditor();
+    toast('已添加发射区间');
+  }else if(action === 'apply-cannon-queue'){
+    readCannonQueueFromEditor();
+    readPlayConfigFromUI();
+    toast('已应用炮口序列与玩法配置');
+  }else if(action === 'remove-cannon-segment'){
+    readCannonQueueFromEditor();
+    var segIndex = parseInt(element.dataset.index, 10);
+    if(playConfig.cannonQueue.length > 1){
+      playConfig.cannonQueue.splice(segIndex, 1);
+      renderCannonQueueEditor();
+    }else{
+      toast('至少保留一个区间');
+    }
+  }else if(action === 'run-tests'){
+    runSelfTests(true);
+  }else if(action === 'run-simulation'){
+    runBatchSimulation(true);
+  }else if(action === 'image-preview'){
+    generateImageLevelPreview();
+  }else if(action === 'image-apply'){
+    applyImagePreviewToBoard();
+  }else if(action === 'image-reset'){
+    resetImageImportDefaults();
+  }else if(action === 'image-clear'){
+    clearImagePreview();
+  }else if(action === 'image-add-color'){
+    addManualPaletteColor();
+  }
+}
+
+function colorDistance(a,b){
+  var dr = a.r - b.r;
+  var dg = a.g - b.g;
+  var db = a.b - b.b;
+  return dr * dr + dg * dg + db * db;
+}
+
+function hexToRgb(hex){
+  var clean = hex.replace('#','');
+  return {
+    r:parseInt(clean.slice(0,2),16),
+    g:parseInt(clean.slice(2,4),16),
+    b:parseInt(clean.slice(4,6),16)
+  };
+}
+
+function rgbToXyz(rgb){
+  function pivot(v){
+    v = v / 255;
+    return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+  }
+  var r = pivot(rgb.r);
+  var g = pivot(rgb.g);
+  var b = pivot(rgb.b);
+  return {
+    x:(r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047,
+    y:(r * 0.2126 + g * 0.7152 + b * 0.0722) / 1.00000,
+    z:(r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883
+  };
+}
+
+function xyzToLab(xyz){
+  function pivot(v){
+    return v > 0.008856 ? Math.pow(v, 1 / 3) : (7.787 * v + 16 / 116);
+  }
+  var x = pivot(xyz.x);
+  var y = pivot(xyz.y);
+  var z = pivot(xyz.z);
+  return {l:116 * y - 16, a:500 * (x - y), b:200 * (y - z)};
+}
+
+function rgbToLab(rgb){
+  return xyzToLab(rgbToXyz(rgb));
+}
+
+function labToXyz(lab){
+  var y = (lab.l + 16) / 116;
+  var x = lab.a / 500 + y;
+  var z = y - lab.b / 200;
+  function pivot(v){
+    var cube = v * v * v;
+    return cube > 0.008856 ? cube : (v - 16 / 116) / 7.787;
+  }
+  return {x:0.95047 * pivot(x), y:1.00000 * pivot(y), z:1.08883 * pivot(z)};
+}
+
+function xyzToRgb(xyz){
+  var x = xyz.x;
+  var y = xyz.y;
+  var z = xyz.z;
+  var r = x * 3.2406 + y * -1.5372 + z * -0.4986;
+  var g = x * -0.9689 + y * 1.8758 + z * 0.0415;
+  var b = x * 0.0557 + y * -0.2040 + z * 1.0570;
+  function pivot(v){
+    v = Math.max(0, Math.min(1, v));
+    return Math.round((v > 0.0031308 ? 1.055 * Math.pow(v, 1 / 2.4) - 0.055 : 12.92 * v) * 255);
+  }
+  return {r:pivot(r), g:pivot(g), b:pivot(b)};
+}
+
+function labToRgb(lab){
+  return xyzToRgb(labToXyz(lab));
+}
+
+function deltaE(a,b){
+  var dl = a.l - b.l;
+  var da = a.a - b.a;
+  var db = a.b - b.b;
+  return Math.sqrt(dl * dl + da * da + db * db);
+}
+
+function rgbToHex(rgb){
+  function part(v){
+    return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2,'0');
+  }
+  return '#' + part(rgb.r) + part(rgb.g) + part(rgb.b);
+}
+
+function getBuiltInColorIds(){
+  return Object.keys(colorRegistry).filter(function(id){ return colorRegistry[id].builtIn; });
+}
+
+
+function nearestColorFromList(rgb,keys){
+  var list = keys && keys.length ? keys : activeKeys.slice();
+  var best = list[0] || 'red';
+  var bestDistance = Infinity;
+  list.forEach(function(key){
+    if(!THEME[key]) return;
+    var d = colorDistance(rgb, hexToRgb(getColorHex(key)));
+    if(d < bestDistance){
+      bestDistance = d;
+      best = key;
+    }
+  });
+  return best;
+}
+
+function nearestActiveColor(r,g,b){
+  return nearestColorFromList({r:r,g:g,b:b}, activeKeys.length ? activeKeys : getColorKeys());
+}
+
+function getImageModeDefaults(mode){
+  if(mode === 'playable') return {maxColorKinds:5,minRegionSize:4,detailProtection:'medium'};
+  if(mode === 'balanced') return {maxColorKinds:6,minRegionSize:3,detailProtection:'medium'};
+  return {maxColorKinds:8,minRegionSize:2,detailProtection:'high'};
+}
+
+function initImageImportUI(){
+  imageImportState.config.targetCols = CONF.COLS;
+  imageImportState.config.targetRows = CONF.ROWS;
+  syncImageImportConfigToUI(true);
+  renderImageAllowedColors();
+  renderImagePaletteSwatches();
+  renderImageImportPreview();
+}
+
+function syncImageImportConfigToUI(resetAllowedColors){
+  var defaults = getImageModeDefaults(imageImportState.config.mode);
+  var pairs = [
+    ['img-target-cols', imageImportState.config.targetCols || CONF.COLS],
+    ['img-target-rows', imageImportState.config.targetRows || CONF.ROWS],
+    ['img-min-colors', imageImportState.config.minColorKinds || 3],
+    ['img-max-colors', imageImportState.config.maxColorKinds || defaults.maxColorKinds],
+    ['img-final-colors', imageImportState.config.finalColorCount || imageImportState.config.maxColorKinds || defaults.maxColorKinds],
+    ['img-min-blocks', imageImportState.config.minBlocksPerColor],
+    ['img-max-blocks', imageImportState.config.maxBlocksPerColor],
+    ['img-alpha-threshold', imageImportState.config.alphaThreshold],
+    ['img-opaque-ratio', imageImportState.config.opaqueRatioThreshold],
+    ['img-min-region', imageImportState.config.minRegionSize || defaults.minRegionSize]
+  ];
+  pairs.forEach(function(pair){
+    var el = $(pair[0]);
+    if(el) el.value = pair[1];
+  });
+  if($('img-mode')) $('img-mode').value = imageImportState.config.mode;
+  if($('img-crop-mode')) $('img-crop-mode').value = imageImportState.config.cropMode;
+  if($('img-outline-mode')) $('img-outline-mode').value = imageImportState.config.outlineMode;
+  if($('img-smooth-edges')) $('img-smooth-edges').checked = !!imageImportState.config.smoothEdges;
+  if($('img-dithering')) $('img-dithering').checked = !!imageImportState.config.dithering;
+  if(resetAllowedColors || !imageImportState.config.allowedColors.length){
+    imageImportState.config.allowedColors = activeKeys.slice();
+  }
+}
+
+function readImageImportConfigFromUI(){
+  var mode = ($('img-mode') || {}).value || 'visual';
+  var defaults = getImageModeDefaults(mode);
+  var allowedColors = [];
+  document.querySelectorAll('[data-image-color]').forEach(function(input){
+    if(input.checked && colorRegistry[input.dataset.imageColor]) allowedColors.push(input.dataset.imageColor);
+  });
+  var minColorKinds = clamp(parseInt(($('img-min-colors') || {}).value || 3,10),1,12);
+  var maxColorKinds = clamp(parseInt(($('img-max-colors') || {}).value || defaults.maxColorKinds,10),minColorKinds,12);
+  var config = {
+    targetCols:clamp(parseInt(($('img-target-cols') || {}).value || CONF.COLS,10),8,40),
+    targetRows:clamp(parseInt(($('img-target-rows') || {}).value || CONF.ROWS,10),8,40),
+    mode:mode,
+    paletteMode:($('img-palette-mode') || {}).value || 'hybrid',
+    autoDetectColorCount:!!(($('img-auto-color-count') || {}).checked),
+    minColorKinds:minColorKinds,
+    maxColorKinds:maxColorKinds,
+    finalColorCount:clamp(parseInt(($('img-final-colors') || {}).value || maxColorKinds,10),minColorKinds,maxColorKinds),
+    recommendedColorCount:clamp(parseInt(($('img-recommended-colors') || {}).innerText || maxColorKinds,10),minColorKinds,maxColorKinds),
+    allowedColors:allowedColors,
+    minBlocksPerColor:clamp(parseInt(($('img-min-blocks') || {}).value || 3,10),0,999),
+    maxBlocksPerColor:clamp(parseInt(($('img-max-blocks') || {}).value || 999,10),1,9999),
+    alphaThreshold:clamp(parseInt(($('img-alpha-threshold') || {}).value || 80,10),0,255),
+    opaqueRatioThreshold:clamp(parseFloat(($('img-opaque-ratio') || {}).value || 0.35),0,1),
+    cropMode:($('img-crop-mode') || {}).value || 'autoTrim',
+    minRegionSize:clamp(parseInt(($('img-min-region') || {}).value || defaults.minRegionSize,10),1,50),
+    smoothEdges:!!(($('img-smooth-edges') || {}).checked),
+    detailProtection:($('img-detail-protection') || {}).value || defaults.detailProtection,
+    outlineMode:($('img-outline-mode') || {}).value || 'none',
+    dithering:!!(($('img-dithering') || {}).checked)
+  };
+  if(!config.allowedColors.length && config.paletteMode === 'builtInOnly'){
+    config.allowedColors = activeKeys.slice();
+  }
+  imageImportState.config = config;
+  return config;
+}
+
+function renderImageAllowedColors(){
+  var box = $('image-allowed-colors');
+  if(!box) return;
+  var selected = imageImportState.config.allowedColors.length ? imageImportState.config.allowedColors : activeKeys.slice();
+  box.innerHTML = '';
+  getColorKeys().forEach(function(key){
+    var label = document.createElement('label');
+    label.className = 'image-color-chip';
+    label.innerHTML = '<input type="checkbox" data-image-color="' + key + '" ' + (selected.indexOf(key) >= 0 ? 'checked' : '') + '>' + '<span class="dot" style="background:' + getColorHex(key) + '"></span>' + '<span>' + getColorName(key) + '</span>';
+    box.appendChild(label);
+  });
+}
+
+
+function renderImagePaletteSwatches(){
+  var box = $('image-palette-swatches');
+  if(!box) return;
+  var ids = imageImportState.paletteSwatches && imageImportState.paletteSwatches.length ? imageImportState.paletteSwatches : activeKeys.slice();
+  box.innerHTML = '';
+  ids.forEach(function(id){
+    var color = getColorDef(id);
+    var wrap = document.createElement('div');
+    wrap.className = 'image-color-chip';
+    wrap.innerHTML =
+      '<span class="dot" style="background:' + color.hex + '"></span>' +
+      '<input data-palette-name="' + id + '" value="' + color.name + '" title="名称">' +
+      '<span class="muted">' + color.hex + '</span>' +
+      '<button data-palette-lock="' + id + '">' + (color.locked ? '解锁' : '锁定') + '</button>' +
+      (color.builtIn ? '' : '<button data-palette-delete="' + id + '">删</button>');
+    box.appendChild(wrap);
+  });
+}
+
+function addManualPaletteColor(){
+  var nameInput = $('img-new-color-name');
+  var hexInput = $('img-new-color-hex');
+  var hex = normalizeHex(hexInput && hexInput.value ? hexInput.value : '#9ea4ad');
+  var id = registerAutoColor(hex, nameInput && nameInput.value ? nameInput.value : '自定义', 'manual');
+  if(!imageImportState.paletteSwatches) imageImportState.paletteSwatches = [];
+  if(imageImportState.paletteSwatches.indexOf(id) < 0) imageImportState.paletteSwatches.push(id);
+  imageImportState.config.allowedColors = activeKeys.slice();
+  renderColorPool();
+  renderImageAllowedColors();
+  renderImagePaletteSwatches();
+  toast('已新增导图颜色');
+}
+
+function bindImageImportEvents(){
+  document.body.addEventListener('change', function(ev){
+    var nameTarget = ev.target.closest('[data-palette-name]');
+    if(nameTarget && colorRegistry[nameTarget.dataset.paletteName]){
+      colorRegistry[nameTarget.dataset.paletteName].name = nameTarget.value || colorRegistry[nameTarget.dataset.paletteName].name;
+      renderColorPool();
+      updateAllPanels();
+    }
+  });
+  document.body.addEventListener('click', function(ev){
+    var lockTarget = ev.target.closest('[data-palette-lock]');
+    if(lockTarget && colorRegistry[lockTarget.dataset.paletteLock]){
+      var color = colorRegistry[lockTarget.dataset.paletteLock];
+      color.locked = !color.locked;
+      renderImagePaletteSwatches();
+      return;
+    }
+    var deleteTarget = ev.target.closest('[data-palette-delete]');
+    if(deleteTarget && colorRegistry[deleteTarget.dataset.paletteDelete]){
+      var id = deleteTarget.dataset.paletteDelete;
+      if(!colorRegistry[id].builtIn && !colorRegistry[id].locked){
+        delete colorRegistry[id];
+        activeKeys = activeKeys.filter(function(key){ return key !== id; });
+        imageImportState.paletteSwatches = (imageImportState.paletteSwatches || []).filter(function(key){ return key !== id; });
+        renderColorPool();
+        renderImageAllowedColors();
+        renderImagePaletteSwatches();
+        updateAllPanels();
+      }
+    }
+  });
+  var input = $('image-import');
+  if(input){
+    input.addEventListener('change', function(){ loadImageFile(input.files && input.files[0]); });
+  }
+  var mode = $('img-mode');
+  if(mode){
+    mode.addEventListener('change', function(){
+      var defaults = getImageModeDefaults(mode.value);
+      if($('img-max-colors')) $('img-max-colors').value = defaults.maxColorKinds;
+      if($('img-min-region')) $('img-min-region').value = defaults.minRegionSize;
+    });
+  }
+}
+
+function loadImageFile(file){
+  if(!file) return;
+  if(!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)){
+    toast('只支持 PNG / JPG / WEBP');
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(evt){
+    var img = new Image();
+    img.onload = function(){
+      imageImportState.file = file;
+      imageImportState.image = img;
+      imageImportState.previewGrid = null;
+      imageImportState.previewStats = null;
+      imageImportState.sourceCanvas = makeImageCanvas(img);
+      if($('image-file-name')) $('image-file-name').innerText = file.name;
+      renderImageOriginalPreview(evt.target.result);
+      renderImageImportPreview('图片已加载，请调整参数后生成预览。');
+    };
+    img.onerror = function(){ toast('图片读取失败'); };
+    img.src = evt.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function makeImageCanvas(img){
+  var canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  var ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img,0,0);
+  return canvas;
+}
+
+function renderImageOriginalPreview(src){
+  var box = $('image-original-preview');
+  if(!box) return;
+  box.innerHTML = '';
+  var img = document.createElement('img');
+  img.src = src;
+  img.alt = 'source image';
+  box.appendChild(img);
+}
+
+function getAlphaBounds(canvas,alphaThreshold){
+  var ctx = canvas.getContext('2d');
+  var data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  var minX = canvas.width;
+  var minY = canvas.height;
+  var maxX = -1;
+  var maxY = -1;
+  for(var y = 0; y < canvas.height; y++){
+    for(var x = 0; x < canvas.width; x++){
+      if(data[(y * canvas.width + x) * 4 + 3] >= alphaThreshold){
+        if(x < minX) minX = x;
+        if(y < minY) minY = y;
+        if(x > maxX) maxX = x;
+        if(y > maxY) maxY = y;
+      }
+    }
+  }
+  if(maxX < minX || maxY < minY) return null;
+  return {x:minX,y:minY,w:maxX - minX + 1,h:maxY - minY + 1};
+}
+
+function getImageSourceRect(canvas,config){
+  if(config.cropMode === 'autoTrim') return getAlphaBounds(canvas, config.alphaThreshold);
+  return {x:0,y:0,w:canvas.width,h:canvas.height};
+}
+
+function buildSamplingCanvas(canvas,sourceRect,config){
+  var temp = document.createElement('canvas');
+  temp.width = config.targetCols;
+  temp.height = config.targetRows;
+  var ctx = temp.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.clearRect(0,0,temp.width,temp.height);
+  var sx = sourceRect.x;
+  var sy = sourceRect.y;
+  var sw = sourceRect.w;
+  var sh = sourceRect.h;
+  var sourceRatio = sw / sh;
+  var targetRatio = config.targetCols / config.targetRows;
+  if(config.cropMode === 'fit' || config.cropMode === 'autoTrim'){
+    var drawW = config.targetCols;
+    var drawH = config.targetRows;
+    var dx = 0;
+    var dy = 0;
+    if(sourceRatio > targetRatio){
+      drawH = config.targetCols / sourceRatio;
+      dy = (config.targetRows - drawH) / 2;
+    }else{
+      drawW = config.targetRows * sourceRatio;
+      dx = (config.targetCols - drawW) / 2;
+    }
+    ctx.drawImage(canvas, sx, sy, sw, sh, dx, dy, drawW, drawH);
+  }else{
+    if(sourceRatio > targetRatio){
+      var nextW = sh * targetRatio;
+      sx += (sw - nextW) / 2;
+      sw = nextW;
+    }else{
+      var nextH = sw / targetRatio;
+      sy += (sh - nextH) / 2;
+      sh = nextH;
+    }
+    ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, config.targetCols, config.targetRows);
+  }
+  imageImportState.tempCanvas = temp;
+  var cropCanvas = document.createElement('canvas');
+  cropCanvas.width = Math.min(320, Math.max(1, Math.round(sourceRect.w)));
+  cropCanvas.height = Math.min(320, Math.max(1, Math.round(sourceRect.h)));
+  var cropCtx = cropCanvas.getContext('2d');
+  cropCtx.imageSmoothingEnabled = true;
+  cropCtx.clearRect(0,0,cropCanvas.width,cropCanvas.height);
+  cropCtx.drawImage(canvas, sourceRect.x, sourceRect.y, sourceRect.w, sourceRect.h, 0, 0, cropCanvas.width, cropCanvas.height);
+  imageImportState.cropCanvas = cropCanvas;
+  return temp;
+}
+
+function sobelEdgeMap(canvas,config){
+  var ctx = canvas.getContext('2d');
+  var data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  var gray = [];
+  for(var y = 0; y < canvas.height; y++){
+    gray[y] = [];
+    for(var x = 0; x < canvas.width; x++){
+      var idx = (y * canvas.width + x) * 4;
+      gray[y][x] = (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) * (data[idx + 3] / 255);
+    }
+  }
+  var result = [];
+  for(y = 0; y < config.targetRows; y++){
+    for(x = 0; x < config.targetCols; x++){
+      var xm = Math.max(0,x - 1), xp = Math.min(config.targetCols - 1,x + 1);
+      var ym = Math.max(0,y - 1), yp = Math.min(config.targetRows - 1,y + 1);
+      var gx = -gray[ym][xm] - 2 * gray[y][xm] - gray[yp][xm] + gray[ym][xp] + 2 * gray[y][xp] + gray[yp][xp];
+      var gy = -gray[ym][xm] - 2 * gray[ym][x] - gray[ym][xp] + gray[yp][xm] + 2 * gray[yp][x] + gray[yp][xp];
+      result[y * config.targetCols + x] = Math.min(1, Math.sqrt(gx * gx + gy * gy) / 512);
+    }
+  }
+  return result;
+}
+
+function sampleImageCells(canvas,config){
+  var scale = 4;
+  var sampleCanvas = document.createElement('canvas');
+  sampleCanvas.width = config.targetCols * scale;
+  sampleCanvas.height = config.targetRows * scale;
+  var sctx = sampleCanvas.getContext('2d');
+  sctx.imageSmoothingEnabled = true;
+  sctx.clearRect(0,0,sampleCanvas.width,sampleCanvas.height);
+  sctx.drawImage(canvas,0,0,sampleCanvas.width,sampleCanvas.height);
+  var data = sctx.getImageData(0,0,sampleCanvas.width,sampleCanvas.height).data;
+  var edge = sobelEdgeMap(canvas,config);
+  var samples = [];
+  for(var row = 0; row < config.targetRows; row++){
+    for(var col = 0; col < config.targetCols; col++){
+      var totalAlpha = 0, totalR = 0, totalG = 0, totalB = 0, opaque = 0;
+      var total = scale * scale;
+      for(var yy = 0; yy < scale; yy++){
+        for(var xx = 0; xx < scale; xx++){
+          var px = col * scale + xx;
+          var py = row * scale + yy;
+          var idx = (py * sampleCanvas.width + px) * 4;
+          var alpha = data[idx + 3];
+          if(alpha >= config.alphaThreshold) opaque++;
+          totalAlpha += alpha;
+          totalR += data[idx] * alpha;
+          totalG += data[idx + 1] * alpha;
+          totalB += data[idx + 2] * alpha;
+        }
+      }
+      var opaqueRatio = opaque / total;
+      if(opaqueRatio < config.opaqueRatioThreshold || totalAlpha <= 0){
+        samples.push({row:row,col:col,empty:true,opaqueRatio:opaqueRatio,edgeEnergy:edge[row * config.targetCols + col] || 0});
+      }else{
+        var rgb = {r:Math.round(totalR / totalAlpha),g:Math.round(totalG / totalAlpha),b:Math.round(totalB / totalAlpha)};
+        samples.push({row:row,col:col,empty:false,opaqueRatio:opaqueRatio,rgb:rgb,lab:rgbToLab(rgb),edgeEnergy:edge[row * config.targetCols + col] || 0});
+      }
+    }
+  }
+  return samples;
+}
+
+function chooseBestColorCount(samples,config){
+  var filled = samples.filter(function(sample){ return !sample.empty; });
+  if(!filled.length) return config.minColorKinds;
+  if(!config.autoDetectColorCount) return config.finalColorCount;
+  var detailFloor = config.mode === 'visual' || config.detailProtection === 'high' ? 6 : config.minColorKinds;
+  var minK = Math.min(config.maxColorKinds, Math.max(config.minColorKinds, detailFloor));
+  var previous = null;
+  var bestK = minK;
+  var elbowThreshold = config.mode === 'visual' ? 0.055 : (config.mode === 'balanced' ? 0.075 : 0.11);
+  for(var k = config.minColorKinds; k <= config.maxColorKinds; k++){
+    var result = kmeansPlusPlus(filled,k,6);
+    if(previous !== null && k > minK){
+      var improvement = (previous - result.error) / Math.max(1, previous);
+      if(improvement < elbowThreshold){
+        bestK = Math.max(minK, k - 1);
+        break;
+      }
+    }
+    if(k >= minK) bestK = k;
+    previous = result.error;
+  }
+  return bestK;
+}
+
+function kmeansPlusPlus(samples,k,iterations){
+  var centers = [];
+  if(!samples.length) return {centers:centers,error:0};
+  centers.push(cloneLab(samples[0].lab));
+  while(centers.length < k){
+    var farthest = samples[0];
+    var farthestDistance = -1;
+    samples.forEach(function(sample){
+      var min = Infinity;
+      centers.forEach(function(center){ min = Math.min(min, deltaE(sample.lab, center)); });
+      var weighted = min * sampleImportance(sample);
+      if(weighted > farthestDistance){ farthestDistance = weighted; farthest = sample; }
+    });
+    centers.push(cloneLab(farthest.lab));
+  }
+  var assignments = new Array(samples.length).fill(0);
+  for(var iter = 0; iter < iterations; iter++){
+    var buckets = centers.map(function(){ return {l:0,a:0,b:0,r:0,g:0,bl:0,w:0,count:0}; });
+    samples.forEach(function(sample,index){
+      var best = 0;
+      var bestDistance = Infinity;
+      centers.forEach(function(center,centerIndex){
+        var d = deltaE(sample.lab, center);
+        if(d < bestDistance){ bestDistance = d; best = centerIndex; }
+      });
+      assignments[index] = best;
+      var weight = sampleImportance(sample);
+      buckets[best].l += sample.lab.l * weight;
+      buckets[best].a += sample.lab.a * weight;
+      buckets[best].b += sample.lab.b * weight;
+      buckets[best].r += sample.rgb.r * weight;
+      buckets[best].g += sample.rgb.g * weight;
+      buckets[best].bl += sample.rgb.b * weight;
+      buckets[best].w += weight;
+      buckets[best].count++;
+    });
+    buckets.forEach(function(bucket,index){
+      if(!bucket.w) return;
+      centers[index] = {l:bucket.l / bucket.w, a:bucket.a / bucket.w, b:bucket.b / bucket.w, rgb:{r:bucket.r / bucket.w,g:bucket.g / bucket.w,b:bucket.bl / bucket.w}, count:bucket.count};
+    });
+  }
+  var error = 0;
+  samples.forEach(function(sample,index){ error += Math.pow(deltaE(sample.lab, centers[assignments[index]]),2); });
+  return {centers:centers,assignments:assignments,error:error / Math.max(1,samples.length),samples:samples};
+}
+
+function cloneLab(lab){
+  return {l:lab.l,a:lab.a,b:lab.b,rgb:lab.rgb};
+}
+
+function colorSaturation(rgb){
+  var max = Math.max(rgb.r,rgb.g,rgb.b);
+  var min = Math.min(rgb.r,rgb.g,rgb.b);
+  return max <= 0 ? 0 : (max - min) / max;
+}
+
+function sampleImportance(sample){
+  return 1 + sample.edgeEnergy * 1.4 + colorSaturation(sample.rgb) * 0.75 + (1 - sample.opaqueRatio) * 0.2;
+}
+
+function nearestPaletteColorLab(lab,ids){
+  var best = ids[0] || 'gray';
+  var bestDistance = Infinity;
+  ids.forEach(function(id){
+    var d = deltaE(lab, rgbToLab(hexToRgb(getColorHex(id))));
+    if(d < bestDistance){ bestDistance = d; best = id; }
+  });
+  return {id:best,distance:bestDistance};
+}
+
+function buildPaletteFromCenters(centers,config){
+  var ids = [];
+  var builtIns = getBuiltInColorIds();
+  centers.forEach(function(center,index){
+    var rgb = center.rgb || labToRgb(center);
+    var nearest = nearestPaletteColorLab(center, builtIns);
+    var id;
+    if(config.paletteMode === 'builtInOnly'){
+      id = nearest.id;
+    }else if(config.paletteMode === 'autoPalette'){
+      id = registerAutoColor(rgbToHex(rgb), '自动' + (index + 1), 'image');
+    }else{
+      id = nearest.distance <= 7 ? nearest.id : registerAutoColor(rgbToHex(rgb), '自动' + (index + 1), 'image');
+    }
+    if(ids.indexOf(id) < 0) ids.push(id);
+    center.colorId = id;
+  });
+  ids.forEach(function(id){ if(activeKeys.indexOf(id) < 0) activeKeys.push(id); });
+  return ids;
+}
+
+function quantizeGridColors(samples,config){
+  var filled = samples.filter(function(sample){ return !sample.empty; });
+  if(!filled.length) return [];
+  var k = chooseBestColorCount(samples,config);
+  config.recommendedColorCount = k;
+  config.finalColorCount = config.autoDetectColorCount ? k : config.finalColorCount;
+  if($('img-recommended-colors')) $('img-recommended-colors').innerText = String(k);
+  if($('img-final-colors') && config.autoDetectColorCount) $('img-final-colors').value = String(k);
+  var clustered = kmeansPlusPlus(filled, config.finalColorCount, 8);
+  var paletteIds = buildPaletteFromCenters(clustered.centers,config);
+  imageImportState.paletteSwatches = paletteIds;
+  var filledIndex = 0;
+  return samples.map(function(sample){
+    if(sample.empty) return null;
+    var clusterIndex = clustered.assignments[filledIndex++];
+    return clustered.centers[clusterIndex].colorId;
+  });
+}
+
+function colorListToBoardGrid(colorList,config){
+  var grid = [];
+  var edgeGrid = [];
+  for(var r = 0; r < config.targetRows; r++){
+    grid[r] = [];
+    edgeGrid[r] = [];
+    for(var c = 0; c < config.targetCols; c++){
+      var topRow = config.targetRows - 1 - r;
+      var index = topRow * config.targetCols + c;
+      grid[r][c] = colorList[index] || null;
+      edgeGrid[r][c] = (imageImportState.previewEdgeList || [])[index] || 0;
+    }
+  }
+  imageImportState.previewEdgeGrid = edgeGrid;
+  return grid;
+}
+
+function getRegions(grid,cols,rows){
+  var seen = new Set();
+  var regions = [];
+  for(var r = 0; r < rows; r++){
+    for(var c = 0; c < cols; c++){
+      var color = grid[r][c];
+      var id = r + ',' + c;
+      if(!color || seen.has(id)) continue;
+      var cells = [];
+      var queue = [[r,c]];
+      seen.add(id);
+      while(queue.length){
+        var point = queue.shift();
+        var row = point[0];
+        var col = point[1];
+        cells.push({r:row,c:col});
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+          var nr = row + d[0];
+          var nc = col + d[1];
+          var nid = nr + ',' + nc;
+          if(nr < 0 || nr >= rows || nc < 0 || nc >= cols || seen.has(nid)) return;
+          if(grid[nr][nc] !== color) return;
+          seen.add(nid);
+          queue.push([nr,nc]);
+        });
+      }
+      regions.push({color:color,cells:cells});
+    }
+  }
+  return regions;
+}
+
+function getNeighborColorForCells(grid,cells,cols,rows,excludeColor){
+  var counts = {};
+  cells.forEach(function(cell){
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+      var nr = cell.r + d[0];
+      var nc = cell.c + d[1];
+      if(nr < 0 || nr >= rows || nc < 0 || nc >= cols) return;
+      var color = grid[nr][nc];
+      if(color && color !== excludeColor) counts[color] = (counts[color] || 0) + 1;
+    });
+  });
+  var best = null;
+  var bestCount = 0;
+  Object.keys(counts).forEach(function(color){
+    if(counts[color] > bestCount){ best = color; bestCount = counts[color]; }
+  });
+  return best;
+}
+
+function cleanupSmallRegions(grid,config){
+  var regions = getRegions(grid,config.targetCols,config.targetRows);
+  var smallCount = 0;
+  var edgeKeep = config.detailProtection === 'high' ? 0.28 : (config.detailProtection === 'medium' ? 0.42 : 0.8);
+  var effectiveMin = config.mode === 'visual' ? Math.max(1, config.minRegionSize - 1) : config.minRegionSize;
+  regions.forEach(function(region){
+    if(region.cells.length >= effectiveMin) return;
+    var avgEdge = region.cells.reduce(function(sum,cell){
+      return sum + ((imageImportState.previewEdgeGrid || [])[cell.r] || [])[cell.c] || 0;
+    },0) / Math.max(1, region.cells.length);
+    if(avgEdge >= edgeKeep) return;
+    smallCount++;
+    var neighbor = getNeighborColorForCells(grid, region.cells, config.targetCols, config.targetRows, region.color);
+    region.cells.forEach(function(cell){ grid[cell.r][cell.c] = neighbor || null; });
+  });
+  return {grid:grid,smallRegionCount:smallCount};
+}
+
+function enforceMinBlocksPerColor(grid,config){
+  if(config.mode === 'visual' || config.detailProtection === 'high'){
+    return grid;
+  }
+  var stats = getImageImportStats(grid,config);
+  Object.keys(stats.colorCounts).forEach(function(color){
+    if(stats.colorCounts[color] >= config.minBlocksPerColor) return;
+    for(var r = 0; r < config.targetRows; r++){
+      for(var c = 0; c < config.targetCols; c++){
+        if(grid[r][c] !== color) continue;
+        var edgeValue = ((imageImportState.previewEdgeGrid || [])[r] || [])[c] || 0;
+        if(edgeValue >= 0.35) continue;
+        var neighbor = getNeighborColorForCells(grid, [{r:r,c:c}], config.targetCols, config.targetRows, color);
+        grid[r][c] = neighbor || null;
+      }
+    }
+  });
+  return grid;
+}
+
+function smoothGridEdges(grid,config){
+  var copy = grid.map(function(row){ return row.slice(); });
+  var requiredMajority = config.mode === 'visual' || config.detailProtection === 'high' ? 4 : 3;
+  for(var r = 0; r < config.targetRows; r++){
+    for(var c = 0; c < config.targetCols; c++){
+      var color = grid[r][c];
+      if(!color) continue;
+      var counts = {};
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        var nr = r + d[0];
+        var nc = c + d[1];
+        if(nr < 0 || nr >= config.targetRows || nc < 0 || nc >= config.targetCols) return;
+        var next = grid[nr][nc];
+        if(next) counts[next] = (counts[next] || 0) + 1;
+      });
+      var neighbor = null;
+      var best = 0;
+      Object.keys(counts).forEach(function(key){ if(key !== color && counts[key] > best){ neighbor = key; best = counts[key]; } });
+      var edgeValue = ((imageImportState.previewEdgeGrid || [])[r] || [])[c] || 0;
+      if(neighbor && best >= requiredMajority && edgeValue < 0.35) copy[r][c] = neighbor;
+    }
+  }
+  return copy;
+}
+
+function applyOutline(grid,config){
+  if(config.outlineMode === 'none') return grid;
+  var outlineColor = 'black';
+  if(config.outlineMode === 'smartOuter'){
+    var palette = imageImportState.paletteSwatches && imageImportState.paletteSwatches.length ? imageImportState.paletteSwatches : activeKeys;
+    outlineColor = palette.slice().sort(function(a,b){
+      return rgbToLab(hexToRgb(getColorHex(a))).l - rgbToLab(hexToRgb(getColorHex(b))).l;
+    })[0] || 'black';
+  }else if(!colorRegistry.black){
+    outlineColor = registerAutoColor('#111111','深轮廓','image');
+  }
+  var copy = grid.map(function(row){ return row.slice(); });
+  for(var r = 0; r < config.targetRows; r++){
+    for(var c = 0; c < config.targetCols; c++){
+      if(grid[r][c]) continue;
+      var touches = false;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        var nr = r + d[0];
+        var nc = c + d[1];
+        if(nr < 0 || nr >= config.targetRows || nc < 0 || nc >= config.targetCols) return;
+        if(grid[nr][nc]) touches = true;
+      });
+      if(touches) copy[r][c] = outlineColor;
+    }
+  }
+  return copy;
+}
+
+function computeSimilarityScore(grid,config,samples){
+  var total = 0;
+  var count = 0;
+  samples.forEach(function(sample){
+    if(sample.empty) return;
+    var boardRow = config.targetRows - 1 - sample.row;
+    var color = grid[boardRow] && grid[boardRow][sample.col];
+    if(!color) return;
+    total += deltaE(sample.lab, rgbToLab(hexToRgb(getColorHex(color))));
+    count++;
+  });
+  if(!count) return 0;
+  return Math.max(0, Math.min(1, 1 - (total / count) / 100));
+}
+
+function getImageImportStats(grid,config,smallRegionCount){
+  var counts = {};
+  var filled = 0;
+  for(var r = 0; r < config.targetRows; r++){
+    for(var c = 0; c < config.targetCols; c++){
+      var color = grid[r][c];
+      if(!color) continue;
+      filled++;
+      counts[color] = (counts[color] || 0) + 1;
+    }
+  }
+  return {targetCols:config.targetCols,targetRows:config.targetRows,totalCells:config.targetCols * config.targetRows,filledCells:filled,colorKinds:Object.keys(counts).length,colorCounts:counts,smallRegionCount:smallRegionCount || 0,similarityScore:config.similarityScore || 0,recommendedColorCount:config.recommendedColorCount || 0,finalColorCount:config.finalColorCount || Object.keys(counts).length};
+}
+
+function generateImageLevelPreview(){
+  var config = readImageImportConfigFromUI();
+  if(!imageImportState.image || !imageImportState.sourceCanvas){
+    toast('请先选择图片');
+    renderImageImportPreview('请先选择图片。');
+    return;
+  }
+  if(config.paletteMode === 'builtInOnly' && !config.allowedColors.length){
+    toast('请至少选择一种内置导图颜色');
+    renderImageImportPreview('导图允许颜色为空。');
+    return;
+  }
+  if(config.targetCols < 24 || config.targetRows < 24){
+    toast('复杂图案建议使用 24x24 / 28x28 / 32x32');
+  }
+  var sourceCanvas = imageImportState.sourceCanvas;
+  var sourceRect = getImageSourceRect(sourceCanvas, config);
+  if(!sourceRect){
+    toast('图片完全透明，无法生成');
+    renderImageImportPreview('图片完全透明，无法生成预览。');
+    return;
+  }
+  var mappedCanvas = buildSamplingCanvas(sourceCanvas, sourceRect, config);
+  var samples = sampleImageCells(mappedCanvas, config);
+  imageImportState.previewEdgeList = samples.map(function(sample){ return sample.edgeEnergy || 0; });
+  var colorList = quantizeGridColors(samples, config);
+  var grid = colorListToBoardGrid(colorList, config);
+  if(config.dithering) grid = smoothGridEdges(grid, config);
+  var cleanup = cleanupSmallRegions(grid, config);
+  grid = enforceMinBlocksPerColor(cleanup.grid, config);
+  if(config.smoothEdges && config.mode !== 'visual') grid = smoothGridEdges(grid, config);
+  grid = applyOutline(grid, config);
+  cleanup = cleanupSmallRegions(grid, config);
+  grid = cleanup.grid;
+  config.similarityScore = computeSimilarityScore(grid,config,samples);
+  var stats = getImageImportStats(grid, config, cleanup.smallRegionCount);
+  imageImportState.previewGrid = grid;
+  imageImportState.previewStats = stats;
+  imageImportState.config = config;
+  renderColorPool();
+  renderImageAllowedColors();
+  renderImagePaletteSwatches();
+  renderImageImportPreview('预览生成成功。');
+  toast('图片预览已生成');
+}
+
+function applyImagePreviewToBoard(){
+  if(!imageImportState.previewGrid){
+    toast('请先生成预览');
+    return;
+  }
+  var grid = imageImportState.previewGrid;
+  var config = imageImportState.config;
+  CONF.COLS = config.targetCols;
+  CONF.ROWS = config.targetRows;
+  if($('cols')) $('cols').value = CONF.COLS;
+  if($('rows')) $('rows').value = CONF.ROWS;
+  board = [];
+  for(var r = 0; r < CONF.ROWS; r++){
+    board[r] = [];
+    for(var c = 0; c < CONF.COLS; c++){
+      var color = grid[r][c];
+      board[r][c] = color ? {type:'normal',color:color,colorId:color,colorHex:getColorHex(color),hp:1,isTarget:true} : null;
+    }
+  }
+  imageImportState.lastAppliedConfig = makeImageImportExportConfig(config);
+  rebuildWorldFromBoard();
+  updateAllPanels();
+  validateLevel(false);
+  toast('已生成到棋盘');
+}
+
+function makeImageImportExportConfig(config){
+  return {
+    enabled:true,
+    targetCols:config.targetCols,
+    targetRows:config.targetRows,
+    mode:config.mode,
+    paletteMode:config.paletteMode,
+    autoDetectColorCount:config.autoDetectColorCount,
+    minColorKinds:config.minColorKinds,
+    maxColorKinds:config.maxColorKinds,
+    recommendedColorCount:config.recommendedColorCount,
+    finalColorCount:config.finalColorCount,
+    allowedColors:config.allowedColors.slice(),
+    maxColorKinds:config.maxColorKinds,
+    minBlocksPerColor:config.minBlocksPerColor,
+    maxBlocksPerColor:config.maxBlocksPerColor,
+    alphaThreshold:config.alphaThreshold,
+    opaqueRatioThreshold:config.opaqueRatioThreshold,
+    cropMode:config.cropMode,
+    minRegionSize:config.minRegionSize,
+    detailProtection:config.detailProtection,
+    smoothEdges:config.smoothEdges,
+    outlineMode:config.outlineMode,
+    dithering:config.dithering,
+    similarityScore:config.similarityScore || 0
+  };
+}
+
+function resetImageImportDefaults(){
+  var mode = 'visual';
+  var defaults = getImageModeDefaults(mode);
+  imageImportState.config = {
+    targetCols:CONF.COLS,
+    targetRows:CONF.ROWS,
+    mode:mode,
+    paletteMode:'hybrid',
+    autoDetectColorCount:true,
+    minColorKinds:3,
+    maxColorKinds:defaults.maxColorKinds,
+    finalColorCount:5,
+    recommendedColorCount:5,
+    allowedColors:activeKeys.slice(),
+    minBlocksPerColor:3,
+    maxBlocksPerColor:999,
+    alphaThreshold:80,
+    opaqueRatioThreshold:0.35,
+    cropMode:'autoTrim',
+    minRegionSize:defaults.minRegionSize,
+    detailProtection:defaults.detailProtection,
+    smoothEdges:true,
+    outlineMode:'none',
+    dithering:false
+  };
+  syncImageImportConfigToUI(false);
+  renderImageAllowedColors();
+  renderImagePaletteSwatches();
+  toast('导图参数已恢复默认');
+}
+
+function clearImagePreview(){
+  imageImportState.previewGrid = null;
+  imageImportState.previewStats = null;
+  imageImportState.tempCanvas = null;
+  renderImageImportPreview('预览已清空。');
+}
+
+function renderImageImportPreview(statusText){
+  var preview = $('image-grid-preview');
+  var statsBox = $('image-preview-stats');
+  var cropPreview = $('image-crop-preview');
+  if(cropPreview){
+    cropPreview.innerHTML = '';
+    if(imageImportState.cropCanvas){
+      var cropCanvas = document.createElement('canvas');
+      cropCanvas.width = 180;
+      cropCanvas.height = 180;
+      var cropCtx = cropCanvas.getContext('2d');
+      cropCtx.imageSmoothingEnabled = true;
+      cropCtx.fillStyle = '#050505';
+      cropCtx.fillRect(0,0,180,180);
+      var scale = Math.min(180 / imageImportState.cropCanvas.width, 180 / imageImportState.cropCanvas.height);
+      var drawW = imageImportState.cropCanvas.width * scale;
+      var drawH = imageImportState.cropCanvas.height * scale;
+      cropCtx.drawImage(imageImportState.cropCanvas,(180 - drawW) / 2,(180 - drawH) / 2,drawW,drawH);
+      cropPreview.appendChild(cropCanvas);
+    }else{
+      var cropText = document.createElement('span');
+      cropText.className = 'muted';
+      cropText.textContent = '生成预览后显示';
+      cropPreview.appendChild(cropText);
+    }
+  }
+  if(preview){
+    preview.innerHTML = '';
+    if(imageImportState.previewGrid){
+      preview.appendChild(drawPreviewGridCanvas(imageImportState.previewGrid, imageImportState.config));
+    }else{
+      var span = document.createElement('span');
+      span.className = 'muted';
+      span.textContent = statusText || '点击生成预览后显示';
+      preview.appendChild(span);
+    }
+  }
+  if(statsBox){
+    if(imageImportState.previewStats){
+      var stats = imageImportState.previewStats;
+      var colorText = Object.keys(stats.colorCounts).map(function(key){ return getColorName(key) + ':' + stats.colorCounts[key]; }).join(' / ');
+      statsBox.innerHTML = '状态：' + (statusText || '预览可用') + '<br>' + '目标网格：' + stats.targetCols + 'x' + stats.targetRows + '，总格子：' + stats.totalCells + '<br>' + '填充格：' + stats.filledCells + '，颜色种类：' + stats.colorKinds + '<br>' + '相似度：' + Math.round((stats.similarityScore || 0) * 100) + '%，推荐颜色数：' + stats.recommendedColorCount + '，最终颜色数：' + stats.finalColorCount + '<br>' + '颜色数量：' + (colorText || '无') + '<br>' + '已清理小区域：' + stats.smallRegionCount;
+    }else{
+      statsBox.textContent = statusText || '等待生成预览。';
+    }
+  }
+}
+
+function drawPreviewGridCanvas(grid,config){
+  var size = 180;
+  var canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  var ctx = canvas.getContext('2d');
+  var cell = Math.max(1, Math.floor(size / Math.max(config.targetCols, config.targetRows)));
+  var offsetX = Math.floor((size - cell * config.targetCols) / 2);
+  var offsetY = Math.floor((size - cell * config.targetRows) / 2);
+  ctx.fillStyle = '#050505';
+  ctx.fillRect(0,0,size,size);
+  for(var topRow = 0; topRow < config.targetRows; topRow++){
+    for(var c = 0; c < config.targetCols; c++){
+      var boardRow = config.targetRows - 1 - topRow;
+      var color = grid[boardRow][c];
+      ctx.fillStyle = color ? getColorHex(color) : '#101010';
+      ctx.fillRect(offsetX + c * cell, offsetY + topRow * cell, Math.max(1,cell - 1), Math.max(1,cell - 1));
+    }
+  }
+  return canvas;
+}
+function bindDelegatedEvents(){
+  document.body.addEventListener('click', function(ev){
+    var toolButton = ev.target.closest('[data-tool]');
+    if(toolButton){
+      setTool(toolButton.dataset.tool);
+      return;
+    }
+
+    var actionButton = ev.target.closest('[data-action]');
+    if(actionButton){
+      handleAction(actionButton.dataset.action, actionButton);
+    }
+  });
+}
+
+function init(){
+  if(!window.Matter){
+    alert('错误：未找到 matter.min.js，请检查本地文件！');
+    return;
+  }
+
+  bindDelegatedEvents();
+  bindSliders();
+  initPlayConfigUI();
+  bindLevelLibraryEvents();
+  rememberPublicBaseFromCurrentPage();
+  updatePublicHostUI();
+  renderLevelLibrary();
+  initImageImportUI();
+  bindImageImportEvents();
+  initBoard();
+  renderColorPool();
+  renderEmittersPanel();
+  createEngine();
+  if(!loadLevelFromShareURL()){
+    if(!loadDefaultLevelIfExists()){
+      rebuildWorldFromBoard();
+    }
+  }
+  updateAllPanels();
+  runSelfTests(false);
+}
+
+App.runSelfTests = runSelfTests;
+App.exportJSON = exportJSON;
+App.validateLevel = validateLevel;
+App.runBatchSimulation = runBatchSimulation;
+App.saveLevel = saveCurrentLevelToLibrary;
+App.loadLevel = loadLevelFromLibrary;
+App.getLevelLibrary = getLevelLibrary;
+App.applyLevelData = applyLevelData;
+App.setDefaultLevel = setDefaultLevelInLibrary;
+App.loadDefaultLevel = loadDefaultLevelIfExists;
+App.getDefaultLevelId = getDefaultLevelId;
+App.copyShareLink = copyShareLinkForCurrentLevel;
+App.buildShareUrl = buildShareUrl;
+App.downloadLevelJson = downloadCurrentLevelJson;
+App.getPublicBaseUrl = getStoredPublicBaseUrl;
+App.setPublicBaseUrl = setStoredPublicBaseUrl;
+App.copyEditorLink = copyEditorPublicLink;
+
+window.TokenLevelEditorApp = App;
+
+window.addEventListener('DOMContentLoaded', init);
+
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

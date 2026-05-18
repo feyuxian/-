@@ -1,0 +1,8 @@
+# Netlify 拖拽或 CLI 部署：发布目录为当前文件夹
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
